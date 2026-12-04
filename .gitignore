@@ -1,0 +1,26 @@
+# Build
+/target/
+/ui/dist/
+/ui/node_modules/
+/app/gen/schemas/
+
+# Segredos e dados locais — nunca versionar
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+*.p12
+*.ini
+*.log
+config.local.*
+
+# Editor / SO
+.vscode/*
+!.vscode/extensions.json
+.idea/
+Thumbs.db
+.DS_Store
+
+# E2E screenshots
+e2e-out/

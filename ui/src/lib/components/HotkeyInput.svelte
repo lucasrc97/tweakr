@@ -1,0 +1,167 @@
+<script lang="ts">
+  // Records a key combination. Click to record · Esc cancels · Backspace clears.
+  // Global hotkeys are paused while recording, so the current one doesn't fire.
+  // Rejects combinations already used by another hotkey or macro.
+  import Keycaps from "./Keycaps.svelte";
+  import { hotkeyConflict, pauseHotkeys } from "../state.svelte";
+
+  let {
+    value = $bindable(""),
+    label,
+    ownerId = "",
+    allowPlain = false,
+    placeholder = "None",
+    onchange,
+  }: {
+    value?: string;
+    label: string;
+    /** Owner checked for conflicts; empty = no conflict check (macro key steps). */
+    ownerId?: string;
+    /** Accept keys without a modifier (for macro key steps). */
+    allowPlain?: boolean;
+    placeholder?: string;
+    onchange?: (v: string) => void;
+  } = $props();
+
+  let recording = $state(false);
+  let preview = $state("");
+  let conflict = $state(false);
+
+  const MODS = ["Control", "Alt", "Shift", "Meta", "AltGraph"];
+
+  // Same names the backend understands (see tweakr-core/hotkey.rs).
+  function keyName(e: KeyboardEvent): string | null {
+    const c = e.code;
+    if (c.startsWith("Key")) return c.slice(3);
+    if (c.startsWith("Digit")) return c.slice(5);
+    if (c.startsWith("Numpad")) return "Num" + c.slice(6);
+    if (c.startsWith("Arrow")) return c.slice(5);
+    if (/^F\d{1,2}$/.test(c)) return c;
+    const ok = [
+      "Enter", "Tab", "Space", "Backspace", "Delete", "Insert", "Home", "End", "PageUp", "PageDown", "Escape",
+      "Semicolon", "Equal", "Comma", "Minus", "Period", "Slash", "Backquote", "BracketLeft", "BracketRight",
+      "Backslash", "Quote", "CapsLock", "PrintScreen", "ScrollLock", "Pause", "NumLock",
+    ];
+    return ok.includes(c) ? c : null;
+  }
+
+  function mods(e: KeyboardEvent) {
+    const m: string[] = [];
+    if (e.ctrlKey) m.push("Ctrl");
+    if (e.altKey) m.push("Alt");
+    if (e.shiftKey) m.push("Shift");
+    if (e.metaKey) m.push("Win");
+    return m;
+  }
+
+  function start() {
+    if (recording) return;
+    recording = true;
+    pauseHotkeys(true);
+  }
+
+  function onkeydown(e: KeyboardEvent) {
+    if (!recording) {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        start();
+      }
+      return;
+    }
+    e.preventDefault();
+    e.stopPropagation();
+    const m = mods(e);
+    if (e.key === "Escape" && m.length === 0) return stop();
+    if ((e.key === "Backspace" || e.key === "Delete") && m.length === 0 && !allowPlain) return commit("");
+    if (MODS.includes(e.key)) {
+      preview = m.join("+");
+      conflict = false;
+      return;
+    }
+    const k = keyName(e);
+    if (!k) {
+      preview = "This key can't be used";
+      conflict = true;
+      return;
+    }
+    if (m.length === 0 && !allowPlain && !/^F\d+$/.test(k)) {
+      preview = "Add Ctrl, Alt, Shift or Win";
+      conflict = false;
+      return;
+    }
+    const combo = [...m, k].join("+");
+    const owner = ownerId ? hotkeyConflict(combo, ownerId) : undefined;
+    if (owner) {
+      preview = `Used by ${owner}`;
+      conflict = true;
+      return;
+    }
+    commit(combo);
+  }
+
+  function commit(v: string) {
+    stop();
+    if (v === value) return;
+    value = v;
+    onchange?.(v);
+  }
+
+  function stop() {
+    if (recording) pauseHotkeys(false);
+    recording = false;
+    preview = "";
+    conflict = false;
+  }
+</script>
+
+<button
+  class="hk"
+  class:recording
+  aria-label="{label}: {value || 'none'}. Click to change"
+  title={recording ? "Esc to cancel" + (allowPlain ? "" : ", Backspace to clear") : "Click to change"}
+  onclick={start}
+  {onkeydown}
+  onblur={stop}
+>
+  {#if recording}
+    <span class="hint" class:conflict>{preview || "Press keys…"}</span>
+  {:else if value}
+    <Keycaps keys={value} />
+  {:else}
+    <span class="hint">{placeholder}</span>
+  {/if}
+</button>
+
+<style>
+  .hk {
+    display: inline-flex;
+    align-items: center;
+    min-width: 168px;
+    height: 32px;
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    border-bottom-color: var(--border-strong);
+    background: var(--surface-2);
+    transition: border-color var(--dur) var(--ease);
+  }
+  .hk:hover {
+    background: var(--surface-hover);
+  }
+  .recording {
+    border-color: var(--accent);
+    box-shadow: inset 0 -2px 0 var(--accent);
+    background: var(--surface);
+  }
+  .hint {
+    color: var(--text-3);
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .recording .hint {
+    color: var(--accent);
+  }
+  .recording .hint.conflict {
+    color: var(--danger);
+  }
+</style>

@@ -1,0 +1,15 @@
+[package]
+name = "tweakr-macro"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+tweakr-core = { version = "0.1.0", path = "../tweakr-core" }
+unicode-normalization = "0.1.26"
+
+[target."cfg(windows)".dependencies]
+anyhow = "1.0.105"
+windows = { version = "0.101.0", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_UI_Input_KeyboardAndMouse", "Win32_System_Threading", "Win32_System_LibraryLoader"] }
+
+[target.'cfg(windows)'.dev-dependencies]
+windows = { version = "0.101.0", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_UI_Input_KeyboardAndMouse", "Win32_System_LibraryLoader"] }

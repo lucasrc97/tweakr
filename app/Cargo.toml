@@ -1,0 +1,26 @@
+[package]
+name = "tweakr"
+version.workspace = true
+edition.workspace = true
+description = "Windows tools: per-app audio, macros and more."
+
+[lib]
+name = "tweakr_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["image-png", "tray-icon"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri-plugin-global-shortcut = "2.4.1"
+tauri-plugin-single-instance = "2.5.5"
+tauri-plugin-autostart = "2.7.0"
+tweakr-core = { version = "0.1.0", path = "../crates/tweakr-core" }
+tweakr-audio = { version = "0.1.0", path = "../crates/tweakr-audio" }
+tweakr-macro = { version = "0.1.0", path = "../crates/tweakr-macro" }
+
+[target."cfg(windows)".dependencies]
+windows = { version = "0.101", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_System_Diagnostics_Debug"] }
