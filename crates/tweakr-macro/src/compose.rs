@@ -1,6 +1,6 @@
-//! Dead keys (´ ` ~ ^ ¨ on ABNT2 and US-International): the keyboard hook
-//! reads each key without changing the keyboard state, so accents are
-//! composed here: "´" then "a" -> "á".
+//! Dead keys on any keyboard layout (´ ` ^ ~ ¨ ˚ ˇ ¸ ˛ ˝ ˘ ¯ ˙ ΄ ΅ …): the
+//! keyboard hook reads each key without changing the keyboard state, so
+//! accents are composed here: "´" then "a" -> "á", "ˇ" then "s" -> "š".
 
 use unicode_normalization::UnicodeNormalization;
 
@@ -20,22 +20,37 @@ pub struct Composer {
     pending: Option<char>,
 }
 
-fn combining(dead: char) -> Option<char> {
+/// Combining mark(s) for the spacing character a dead key reports.
+fn combining(dead: char) -> Option<&'static str> {
     Some(match dead {
-        '´' | '\'' => '\u{301}',
-        '`' => '\u{300}',
-        '~' | '˜' => '\u{303}',
-        '^' | 'ˆ' => '\u{302}',
-        '¨' | '"' => '\u{308}',
+        '´' | '\'' | 'ˊ' => "\u{301}", // acute
+        '`' | 'ˋ' => "\u{300}",        // grave
+        '^' | 'ˆ' => "\u{302}",        // circumflex
+        '~' | '˜' => "\u{303}",        // tilde
+        '¨' | '"' => "\u{308}",        // diaeresis
+        '¯' | 'ˉ' => "\u{304}",        // macron
+        '˘' => "\u{306}",              // breve
+        '˙' => "\u{307}",              // dot above
+        '˚' | '°' => "\u{30A}",        // ring above
+        '˝' => "\u{30B}",              // double acute
+        'ˇ' => "\u{30C}",              // caron
+        '¸' => "\u{327}",              // cedilla
+        '˛' => "\u{328}",              // ogonek
+        '΄' => "\u{301}",              // Greek tonos
+        '΅' => "\u{308}\u{301}",       // Greek dialytika tonos
         _ => return None,
     })
 }
 
-/// Characters a dead key can produce on Windows layouts (others stay separate).
-const ALLOWED: &str = "áéíóúýÁÉÍÓÚÝàèìòùÀÈÌÒÙâêîôûÂÊÎÔÛãõñÃÕÑäëïöüÿÄËÏÖÜ";
+/// Blocks where Windows layouts produce precomposed letters from dead keys:
+/// Latin-1, Latin Extended-A/B, Greek and Cyrillic. Rarer compositions
+/// (e.g. ´ + k = ḱ) are not produced by Windows, so they stay separate.
+fn layout_char(c: char) -> bool {
+    matches!(c as u32, 0x00C0..=0x024F | 0x0370..=0x03FF | 0x0400..=0x04FF)
+}
 
 fn compose(dead: char, base: char) -> Option<char> {
-    // ABNT2: ´ + c = ç
+    // ABNT2 and US-International: ´ + c = ç
     if dead == '´' || dead == '\'' {
         match base {
             'c' => return Some('ç'),
@@ -43,10 +58,10 @@ fn compose(dead: char, base: char) -> Option<char> {
             _ => {}
         }
     }
-    let m = combining(dead)?;
-    let mut it = [base, m].into_iter().nfc();
+    let marks = combining(dead)?;
+    let mut it = std::iter::once(base).chain(marks.chars()).nfc();
     let c = it.next()?;
-    (it.next().is_none() && ALLOWED.contains(c)).then_some(c)
+    (c != base && it.next().is_none() && layout_char(c)).then_some(c)
 }
 
 impl Composer {
@@ -83,20 +98,57 @@ mod tests {
         seq.into_iter().filter_map(|t| c.feed(t)).collect()
     }
 
+    fn pair(dead: char, base: &str) -> String {
+        run(vec![Dead(dead), Text(base.into())])
+    }
+
     #[test]
     fn composes_portuguese_accents() {
-        assert_eq!(run(vec![Dead('´'), Text("a".into())]), "á");
+        assert_eq!(pair('´', "a"), "á");
         assert_eq!(run(vec![Dead('~'), Text("a".into()), Text("o".into())]), "ão");
-        assert_eq!(run(vec![Dead('^'), Text("E".into())]), "Ê");
-        assert_eq!(run(vec![Dead('`'), Text("a".into())]), "à");
-        assert_eq!(run(vec![Dead('¨'), Text("u".into())]), "ü");
-        assert_eq!(run(vec![Dead('´'), Text("c".into())]), "ç");
+        assert_eq!(pair('^', "E"), "Ê");
+        assert_eq!(pair('`', "a"), "à");
+        assert_eq!(pair('¨', "u"), "ü");
+        assert_eq!(pair('´', "c"), "ç");
+    }
+
+    #[test]
+    fn composes_us_international() {
+        assert_eq!(pair('\'', "e"), "é");
+        assert_eq!(pair('"', "o"), "ö");
+        assert_eq!(pair('\'', "C"), "Ç");
+    }
+
+    #[test]
+    fn composes_european_layouts() {
+        assert_eq!(pair('ˇ', "s"), "š"); // Czech, Slovak, Slovenian…
+        assert_eq!(pair('ˇ', "C"), "Č");
+        assert_eq!(pair('˚', "a"), "å"); // Nordic
+        assert_eq!(pair('°', "u"), "ů"); // Czech
+        assert_eq!(pair('˛', "a"), "ą"); // Polish, Lithuanian
+        assert_eq!(pair('˙', "z"), "ż");
+        assert_eq!(pair('˝', "o"), "ő"); // Hungarian
+        assert_eq!(pair('¸', "s"), "ş"); // Turkish, Romanian
+        assert_eq!(pair('¸', "c"), "ç"); // French (Canada)
+        assert_eq!(pair('˘', "a"), "ă");
+        assert_eq!(pair('¯', "a"), "ā"); // Latvian, Māori
+        assert_eq!(pair('~', "n"), "ñ"); // Spanish
+        assert_eq!(pair('^', "o"), "ô"); // French, German
+    }
+
+    #[test]
+    fn composes_greek() {
+        assert_eq!(pair('΄', "α"), "ά");
+        assert_eq!(pair('΄', "Ω"), "Ώ");
+        assert_eq!(pair('¨', "ι"), "ϊ");
+        assert_eq!(pair('΅', "ι"), "ΐ");
     }
 
     #[test]
     fn no_composition_keeps_both() {
-        assert_eq!(run(vec![Dead('´'), Text("k".into())]), "´k");
-        assert_eq!(run(vec![Dead('~'), Text(" ".into())]), "~");
+        assert_eq!(pair('´', "k"), "´k");
+        assert_eq!(pair('ˇ', "1"), "ˇ1");
+        assert_eq!(pair('~', " "), "~");
         assert_eq!(run(vec![Dead('´'), Dead('´')]), "´");
     }
 

@@ -32,7 +32,9 @@
   // Same names the backend understands (see tweakr-core/hotkey.rs).
   function keyName(e: KeyboardEvent): string | null {
     const c = e.code;
-    if (c.startsWith("Key")) return c.slice(3);
+    // Letters follow the active layout (AZERTY, QWERTZ, Dvorak…), as Windows
+    // virtual keys do. Non-Latin layouts fall back to the physical key.
+    if (c.startsWith("Key")) return /^[a-z]$/i.test(e.key) ? e.key.toUpperCase() : c.slice(3);
     if (c.startsWith("Digit")) return c.slice(5);
     if (c.startsWith("Numpad")) return "Num" + c.slice(6);
     if (c.startsWith("Arrow")) return c.slice(5);

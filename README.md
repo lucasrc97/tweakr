@@ -8,43 +8,30 @@ Built with Rust and [Tauri 2](https://tauri.app/), with a Svelte 5 interface. It
 
 ### Audio
 
-This is a port of the `audio` script from my [autohotkey-scripts](https://github.com/lucasrc97/autohotkey-scripts) repository.
-
-- **Per-app volume and mute.** Each app that is playing sound gets one row, even if it has several audio sessions.
-- **Output device** volume and mute.
-- **Microphone mute on the device itself**, like the Windows Mute button. The device stays active, so apps like Discord keep the microphone after you unmute.
-- **Group mute.** If any item is live, the hotkey mutes all of them. If all are muted, it unmutes all.
-- **Mute hotkey for selected apps.** It mutes only the apps you check, or every app. Your checks are saved per executable, so an app comes back checked the next time it plays sound.
-- **Microphone usage.** Shows which apps are using the microphone right now.
+- Volume and mute for each app playing sound, and for the output device.
+- Microphone mute on the device itself, so apps like Discord keep working after you unmute.
+- Hotkey to mute only the apps you choose. Your choices are remembered.
+- See which apps are using the microphone.
 
 ### Macros
 
-- **Record** keyboard and mouse.
-  - Typed characters are merged into one editable *Text* step, accents included (dead keys on ABNT2 and US-International).
-  - Shortcuts become *Key* steps.
-  - Clicks are recorded with their screen position, and wheel scrolls are recorded too.
-  - Press <kbd>Esc</kbd> to stop recording.
-- **Edit** steps:
-  - change the text and the delay before each step;
-  - reorder or remove steps;
-  - add *Text*, *Key* and *Wait* steps by hand.
-- **Replay** with a global hotkey (press it again to stop), or with *Test*, which waits 3 seconds so you can switch windows.
-- **Repeat** a set number of times, or until stopped, at 0.5× to 4× speed.
+- Record keyboard and mouse: typed text (accents included, on any keyboard layout), shortcuts, clicks and scrolls. Press <kbd>Esc</kbd> to stop.
+- Edit, reorder, remove or add steps (*Text*, *Key*, *Wait*), and change the delay of each one.
+- Replay with a global hotkey or the *Test* button.
+- Repeat a set number of times or until stopped, at 0.5× to 4× speed.
 
 ### Hotkeys
 
-- Every hotkey can be changed or removed. That covers the built-in ones (open Tweakr, mute microphone, mute app sound) and the hotkey of each macro.
-- If a combination is already used, by Tweakr or by another program, it is refused with a clear message.
-- Hotkeys pause while you record a new one, so the current one doesn't fire.
+- Change or remove any hotkey, built-in or per macro.
+- Combinations already in use, by Tweakr or another program, are refused.
+- Works with any keyboard layout.
 
 ### App
 
-- Tray icon that shows the microphone state, with a quick menu.
-- Feedback when a hotkey is used:
-  - a short beep (low when muting, high when unmuting);
-  - an on-screen notice that never takes focus, so it is safe over games.
-- *Close to tray*, *Start with Windows* (starts minimized), and single instance (a second launch opens the running window).
-- Light and dark themes, following Windows by default.
+- Tray icon showing the microphone state.
+- Beep and on-screen notice when a hotkey is used (the notice never steals focus, so it is safe over games).
+- Close to tray, start with Windows, single instance.
+- Light and dark themes.
 
 ## Requirements
 

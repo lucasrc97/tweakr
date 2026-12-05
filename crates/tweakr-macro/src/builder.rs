@@ -115,7 +115,7 @@ impl Builder {
                 if vk == 0x1B && !(m.ctrl || m.alt || m.shift || m.win) {
                     return Outcome::Stop;
                 }
-                // AltGr arrives as Ctrl+Alt and still types a character (e.g. "/" on ABNT2).
+                // AltGr arrives as Ctrl+Alt and still types a character (e.g. "/" on ABNT2, "@" on German).
                 let altgr = m.ctrl && m.alt;
                 let shortcut = (m.ctrl || m.alt || m.win) && !altgr;
                 if let Some(s) = text.filter(|s| printable(s) && !shortcut) {
