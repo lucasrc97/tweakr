@@ -34,6 +34,7 @@ Built with Rust and [Tauri 2](https://tauri.app/), with a Svelte 5 interface. It
 - Beep and on-screen notice when a hotkey is used (the notice never steals focus, so it is safe over games).
 - Close to tray, start with Windows, single instance.
 - Light and dark themes.
+- English (default) and Brazilian Portuguese, chosen in Settings; the window, tray menu and on-screen notice switch at once.
 
 ## Requirements
 
@@ -84,11 +85,12 @@ cargo tauri build --runner cargo-xwin --target x86_64-pc-windows-msvc --no-bundl
 ```
 app/                  Tauri app: window, tray, hotkeys, on-screen notice, commands
 crates/
-  tweakr-core/        config (JSON), macro model, hotkey parsing — platform independent
+  tweakr-core/        config (JSON), macro model, hotkey parsing, backend texts — platform independent
   tweakr-audio/       Core Audio: devices, app sessions, volume and mute
   tweakr-macro/       recorder (low-level hooks) and player (SendInput)
 ui/                   Svelte 5 + TypeScript interface
   src/lib/features/   one folder per feature + registry.ts
+  src/lib/i18n/       interface texts: en.ts defines the keys, pt-BR.ts translates them
 tests/e2e/            end-to-end tests against the real app
 ```
 
@@ -102,12 +104,12 @@ tests/e2e/            end-to-end tests against the real app
 
 | What | Command | Where |
 | --- | --- | --- |
-| Unit tests: config, hotkeys, key table, dead keys, recording rules, playback plan | `cargo test --workspace --exclude tweakr` | any OS |
+| Unit tests: config, hotkeys, key table, dead keys, recording rules, playback plan, language setting and backend texts | `cargo test --workspace --exclude tweakr` | any OS |
 | Lint | `cargo clippy --workspace --all-targets` | any OS (or `cargo xwin clippy --target x86_64-pc-windows-msvc`) |
 | Type check | `cd ui && npm run check` | any OS |
 | Audio on real hardware: reads devices, toggles the microphone twice and checks it is restored | `cargo run -p tweakr-audio --example probe` | Windows |
 | Playback on real Windows: types into its own text box (accents, emoji, shortcuts, repeat, stop) | `cargo run -p tweakr-macro --example playback_probe` | Windows |
-| End-to-end: every screen, settings, hotkeys and conflicts, audio, macros, restart persistence, global hotkey, close to tray, single instance, screenshots in both themes | `powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Exe <path to tweakr.exe>` | Windows |
+| End-to-end: every screen, settings, language switch, hotkeys and conflicts, audio, macros, restart persistence, global hotkey, close to tray, single instance, screenshots in both themes | `powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Exe <path to tweakr.exe>` | Windows |
 
 The end-to-end script backs up your config and restores it at the end. It briefly mutes and unmutes your microphone.
 
@@ -125,7 +127,6 @@ The end-to-end script backs up your config and restores it at the end. It briefl
 - Mouse movement and drag recording; macro conditions (wait for a window, pixel color).
 - Macro import/export and folders.
 - Per-app output device.
-- Portuguese (pt-BR) translation.
 - Code-signed releases and auto-update.
 
 ## License
