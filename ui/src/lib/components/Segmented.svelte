@@ -42,6 +42,7 @@
     background: transparent;
     color: var(--text-2);
     font-weight: 500;
+    white-space: nowrap;
     transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
   }
   button:hover {

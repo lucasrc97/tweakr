@@ -18,7 +18,7 @@
   } = $props();
 </script>
 
-<button class="btn {variant}" class:icon-only={!children} {disabled} {title} aria-label={title} {onclick}>
+<button class="btn {variant}" class:icon-only={!children} {disabled} {title} aria-label={children ? undefined : title} {onclick}>
   {#if icon}{@const Icon = icon}<Icon size={16} strokeWidth={1.75} />{/if}
   {#if children}<span>{@render children()}</span>{/if}
 </button>
