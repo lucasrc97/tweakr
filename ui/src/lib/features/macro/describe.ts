@@ -1,34 +1,30 @@
-import type { MacroStep, MouseButton } from "../../types";
+import { i18n } from "../../i18n/index.svelte";
+import type { MacroStep } from "../../types";
 
 /** Short human description of a step (used where the step isn't editable inline). */
 export function describe(s: MacroStep): string {
+  const t = i18n.t.macro.describe;
   switch (s.kind) {
     case "key":
-      return s.keys?.length ? s.keys.join(" + ") : "Key (not set)";
+      return s.keys?.length ? s.keys.join(" + ") : t.keyNotSet;
     case "text":
-      return s.text ? `Type "${s.text}"` : "Type text";
+      return s.text ? t.type(s.text) : t.typeText;
     case "wait":
-      return "Wait";
+      return t.wait;
     case "mouse":
-      if (s.scroll) return `Scroll ${s.scroll > 0 ? "up" : "down"} ×${Math.abs(s.scroll)}`;
-      return `${buttonName[s.button ?? "left"]} click ${clickWhere(s)}`;
+      if (s.scroll) return t.scroll(s.scroll > 0, Math.abs(s.scroll));
+      return t.click(s.button ?? "left", clickWhere(s));
   }
 }
-
-export const buttonName: Record<MouseButton, string> = {
-  left: "Left",
-  right: "Right",
-  middle: "Middle",
-  back: "Back (Mouse 4)",
-  forward: "Forward (Mouse 5)",
-};
 
 /** True when the step has a recorded position it can return to. */
 export const hasPosition = (s: MacroStep) => s.x != null && s.y != null;
 
 /** Where a click step clicks. */
 export function clickWhere(s: MacroStep): string {
-  return s.atCursor || !hasPosition(s) ? "where the mouse is" : `at (${s.x}, ${s.y})`;
+  return s.atCursor || !hasPosition(s)
+    ? i18n.t.macro.whereMouseIsLower
+    : i18n.t.macro.describe.at(s.x as number, s.y as number);
 }
 
 export const newId = (p: string) => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);

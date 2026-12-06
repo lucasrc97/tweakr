@@ -2,6 +2,7 @@
   import { Mic, MicOff, Volume2, VolumeX } from "@lucide/svelte";
   import Slider from "../../components/Slider.svelte";
   import { audio, micsMuted, toggleMics, setAudioHold } from "../../state.svelte";
+  import { i18n } from "../../i18n/index.svelte";
   import { isHeld, setMute, setVolume } from "./control";
 
   setAudioHold(isHeld);
@@ -9,14 +10,15 @@
   const muted = $derived(micsMuted());
   const out = $derived(audio.snap?.output ?? null);
   const apps = $derived(audio.snap?.apps ?? []);
+  const t = $derived(i18n.t.audio);
 </script>
 
 <div class="wrap">
   <button class="mic" class:muted={muted === true} class:none={muted === null} onclick={toggleMics} disabled={muted === null}>
     {#if muted}<MicOff size={20} strokeWidth={1.75} />{:else}<Mic size={20} strokeWidth={1.75} />{/if}
     <span class="grow">
-      <strong>{muted === null ? "No microphone" : muted ? "Microphone muted" : "Microphone live"}</strong>
-      {#if muted !== null}<span class="subtle">Click to {muted ? "unmute" : "mute"}</span>{/if}
+      <strong>{muted === null ? t.noMicShort : muted ? t.micMuted : t.micLive}</strong>
+      {#if muted !== null}<span class="subtle">{muted ? t.clickToUnmute : t.clickToMute}</span>{/if}
     </span>
   </button>
   {#if out}
@@ -27,17 +29,17 @@
           out.muted = !out.muted;
           setMute("output", "", out.muted);
         }}
-        aria-label={out.muted ? "Unmute output" : "Mute output"}
-        title={out.muted ? "Unmute output" : "Mute output"}
+        aria-label={out.muted ? t.unmuteOutput : t.muteOutput}
+        title={out.muted ? t.unmuteOutput : t.muteOutput}
       >
         {#if out.muted}<VolumeX size={18} strokeWidth={1.75} />{:else}<Volume2 size={18} strokeWidth={1.75} />{/if}
       </button>
-      <div class="grow"><Slider label="Output volume" bind:value={out.volume} oninput={(v) => setVolume("output", "", v)} /></div>
+      <div class="grow"><Slider label={t.outputVolume} bind:value={out.volume} oninput={(v) => setVolume("output", "", v)} /></div>
       <span class="pct">{out.volume}</span>
     </div>
   {/if}
   <p class="subtle">
-    {apps.length === 0 ? "No app is playing sound" : `${apps.length} ${apps.length === 1 ? "app" : "apps"} playing sound`}
+    {t.appsPlayingCount(apps.length)}
   </p>
 </div>
 

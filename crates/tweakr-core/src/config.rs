@@ -5,6 +5,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
+use crate::language::Language;
 use crate::macros::Macro;
 
 pub const HK_OPEN: &str = "general.open";
@@ -31,6 +32,7 @@ pub enum Theme {
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
     pub theme: Theme,
+    pub language: Language,
     pub start_with_windows: bool,
     pub close_to_tray: bool,
     pub beep: bool,
@@ -41,6 +43,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             theme: Theme::System,
+            language: Language::En,
             start_with_windows: false,
             close_to_tray: true,
             beep: true,
@@ -195,6 +198,34 @@ mod tests {
         assert!(!c.settings.beep);
         assert!(c.settings.osd);
         assert_eq!(c.hotkeys.len(), 3);
+    }
+
+    #[test]
+    fn language_defaults_to_english_and_keeps_old_files() {
+        assert_eq!(Config::default().settings.language, Language::En);
+        // saved before the setting existed
+        let c: Config = serde_json::from_str(r#"{"settings":{"theme":"dark"},"macros":[]}"#).unwrap();
+        assert_eq!(c.settings.language, Language::En);
+        assert_eq!(c.settings.theme, Theme::Dark);
+    }
+
+    #[test]
+    fn unknown_language_keeps_the_rest_of_the_config() {
+        let json = r#"{"settings":{"language":"xx","beep":false},
+            "macros":[{"id":"m1","name":"M","hotkey":"F8","repeat":1,"speed":1.0,"enabled":true,"steps":[]}]}"#;
+        let c: Config = serde_json::from_str(json).unwrap();
+        assert_eq!(c.settings.language, Language::En);
+        assert!(!c.settings.beep);
+        assert_eq!(c.macros.len(), 1);
+    }
+
+    #[test]
+    fn portuguese_is_saved_as_pt_br() {
+        let mut c = Config::default();
+        c.settings.language = Language::PtBr;
+        let json = serde_json::to_string(&c).unwrap();
+        assert!(json.contains(r#""language":"pt-BR""#), "{json}");
+        assert_eq!(serde_json::from_str::<Config>(&json).unwrap(), c);
     }
 
     #[test]

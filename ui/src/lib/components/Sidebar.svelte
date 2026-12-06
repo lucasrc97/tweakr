@@ -2,6 +2,9 @@
   import { House, Settings, PanelLeftClose, PanelLeftOpen } from "@lucide/svelte";
   import { features } from "../features/registry";
   import { nav, go } from "../state.svelte";
+  import { i18n } from "../i18n/index.svelte";
+
+  const t = $derived(i18n.t.app);
 </script>
 
 {#snippet item(id: string, label: string, Icon: any)}
@@ -11,25 +14,25 @@
   </button>
 {/snippet}
 
-<nav class="sidebar" class:collapsed={nav.collapsed} aria-label="Main navigation">
+<nav class="sidebar" class:collapsed={nav.collapsed} aria-label={t.mainNav}>
   <div class="brand">
     <span class="logo" aria-hidden="true">T</span>
     <span class="label name">Tweakr</span>
-    <button class="collapse" title={nav.collapsed ? "Expand menu" : "Collapse menu"} aria-label={nav.collapsed ? "Expand menu" : "Collapse menu"} onclick={() => (nav.collapsed = !nav.collapsed)}>
+    <button class="collapse" title={nav.collapsed ? t.expandMenu : t.collapseMenu} aria-label={nav.collapsed ? t.expandMenu : t.collapseMenu} onclick={() => (nav.collapsed = !nav.collapsed)}>
       {#if nav.collapsed}<PanelLeftOpen size={18} strokeWidth={1.75} />{:else}<PanelLeftClose size={18} strokeWidth={1.75} />{/if}
     </button>
   </div>
 
   <div class="list">
-    {@render item("home", "Home", House)}
-    <div class="section label">Features</div>
+    {@render item("home", t.home, House)}
+    <div class="section label">{t.features}</div>
     {#each features as f (f.id)}
       {@render item(f.id, f.name, f.icon)}
     {/each}
   </div>
 
   <div class="footer">
-    {@render item("settings", "Settings", Settings)}
+    {@render item("settings", t.settings, Settings)}
   </div>
 </nav>
 

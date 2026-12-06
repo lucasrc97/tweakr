@@ -30,7 +30,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use crate::builder::{Builder, Outcome, Raw};
 use crate::compose::{Composer, Translation};
 use crate::keys;
-use crate::plan::{Input, plan};
+use crate::plan::{Input, PlayError, plan};
 
 // =====================================================================
 //  Recording
@@ -298,12 +298,12 @@ impl Player {
         m: &Macro,
         start_delay_ms: u32,
         on_done: impl FnOnce(Option<String>) + Send + 'static,
-    ) -> std::result::Result<(), String> {
-        let inputs = plan(m)?;
+    ) -> std::result::Result<(), PlayError> {
+        let inputs = plan(m).map_err(PlayError::Plan)?;
         {
             let mut cur = self.current.lock().unwrap();
             if cur.is_some() {
-                return Err("another macro is running".into());
+                return Err(PlayError::Busy);
             }
             *cur = Some(m.id.clone());
         }

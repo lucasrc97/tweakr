@@ -25,12 +25,52 @@ pub enum Input {
     SleepMs(u32),
 }
 
+/// Why a step can't be played. The app turns it into text in the user's language.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum StepError {
+    NoKeys,
+    UnknownKey(String),
+}
+
+/// A step that can't be played; `step` counts from 1.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PlanError {
+    pub step: usize,
+    pub error: StepError,
+}
+
+impl std::fmt::Display for PlanError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match &self.error {
+            StepError::NoKeys => write!(f, "step {}: key step without keys", self.step),
+            StepError::UnknownKey(k) => write!(f, "step {}: unknown key \"{k}\"", self.step),
+        }
+    }
+}
+
+/// Why playback did not start.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PlayError {
+    Plan(PlanError),
+    /// Another macro is running.
+    Busy,
+}
+
+impl std::fmt::Display for PlayError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            PlayError::Plan(e) => e.fmt(f),
+            PlayError::Busy => f.write_str("another macro is running"),
+        }
+    }
+}
+
 fn key(vk: u16, extended: bool, up: bool) -> Input {
     Input::Key { vk, extended, up }
 }
 
-/// Inputs for one step (without its delay). Errors name the bad step.
-pub fn step_inputs(s: &MacroStep) -> Result<Vec<Input>, String> {
+/// Inputs for one step (without its delay).
+pub fn step_inputs(s: &MacroStep) -> Result<Vec<Input>, StepError> {
     let mut out = Vec::new();
     match s.kind {
         StepKind::Wait => {}
@@ -50,11 +90,11 @@ pub fn step_inputs(s: &MacroStep) -> Result<Vec<Input>, String> {
         StepKind::Key => {
             let names = s.keys.as_deref().unwrap_or(&[]);
             if names.is_empty() {
-                return Err("key step without keys".into());
+                return Err(StepError::NoKeys);
             }
             let codes = names
                 .iter()
-                .map(|n| keys::vk(n).ok_or_else(|| format!("unknown key \"{n}\"")))
+                .map(|n| keys::vk(n).ok_or_else(|| StepError::UnknownKey(n.clone())))
                 .collect::<Result<Vec<_>, _>>()?;
             out.extend(codes.iter().map(|(v, e)| key(*v, *e, false)));
             out.extend(codes.iter().rev().map(|(v, e)| key(*v, *e, true)));
@@ -78,7 +118,7 @@ pub fn step_inputs(s: &MacroStep) -> Result<Vec<Input>, String> {
 }
 
 /// One full run of the macro, delays scaled by its speed.
-pub fn plan(m: &Macro) -> Result<Vec<Input>, String> {
+pub fn plan(m: &Macro) -> Result<Vec<Input>, PlanError> {
     let speed = m.speed();
     let mut out = Vec::new();
     for (i, s) in m.steps.iter().enumerate() {
@@ -86,7 +126,7 @@ pub fn plan(m: &Macro) -> Result<Vec<Input>, String> {
         if wait > 0 {
             out.push(Input::SleepMs(wait));
         }
-        out.extend(step_inputs(s).map_err(|e| format!("step {}: {e}", i + 1))?);
+        out.extend(step_inputs(s).map_err(|error| PlanError { step: i + 1, error })?);
     }
     Ok(out)
 }
@@ -198,6 +238,27 @@ mod tests {
         let mut s = MacroStep::new("1", StepKind::Key, 0);
         s.keys = Some(vec!["Ctrl".into(), "Banana".into()]);
         let err = plan(&mac(vec![MacroStep::new("0", StepKind::Wait, 1), s], 1.0)).unwrap_err();
-        assert!(err.starts_with("step 2"), "{err}");
+        assert_eq!(
+            err,
+            PlanError {
+                step: 2,
+                error: StepError::UnknownKey("Banana".into())
+            }
+        );
+        assert!(err.to_string().starts_with("step 2"), "{err}");
+    }
+
+    #[test]
+    fn empty_key_step_is_reported() {
+        let s = MacroStep::new("1", StepKind::Key, 0);
+        let err = plan(&mac(vec![s], 1.0)).unwrap_err();
+        assert_eq!(
+            err,
+            PlanError {
+                step: 1,
+                error: StepError::NoKeys
+            }
+        );
+        assert_eq!(PlayError::Plan(err).to_string(), "step 1: key step without keys");
     }
 }

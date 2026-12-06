@@ -1,16 +1,18 @@
 // Global UI state (Svelte 5 runes). The backend owns the data: every
 // change goes through a command and is saved there.
 import { call, message, on } from "./api";
+import { i18n, setLanguage } from "./i18n/index.svelte";
 import type { AudioSnapshot, Config, HotkeyTarget, Macro, Settings } from "./types";
 
+/** Built-in hotkeys. Labels and descriptions are in `i18n.t.hotkeys[id]`. */
 export const HOTKEYS = [
-  { id: "general.open", label: "Open Tweakr", description: "Shows this window from anywhere", group: "General" },
-  { id: "audio.micMute", label: "Mute microphone", description: "Mutes or unmutes all microphones", group: "Audio" },
-  { id: "audio.appMute", label: "Mute app sound", description: "Mutes or unmutes the checked apps", group: "Audio" },
+  { id: "general.open", group: "general" },
+  { id: "audio.micMute", group: "audio" },
+  { id: "audio.appMute", group: "audio" },
 ] as const;
 
 const emptyConfig = (): Config => ({
-  settings: { theme: "system", startWithWindows: false, closeToTray: true, beep: true, osd: true },
+  settings: { theme: "system", language: "en", startWithWindows: false, closeToTray: true, beep: true, osd: true },
   hotkeys: {},
   audio: { checkedApps: [], hotkeyTarget: "checked" },
   macros: [],
@@ -61,6 +63,7 @@ export async function run<T>(cmd: string, args: Record<string, unknown> = {}): P
 export async function init() {
   try {
     Object.assign(config, await call<Config>("get_config"));
+    setLanguage(config.settings.language);
     app.ready = true;
   } catch (e) {
     app.error = message(e);
@@ -84,9 +87,11 @@ export async function saveSettings(patch: Partial<Settings>) {
   const before = { ...config.settings };
   Object.assign(config.settings, patch);
   applyTheme();
+  setLanguage(config.settings.language);
   if ((await run("save_settings", { settings: { ...config.settings } })) === undefined) {
     Object.assign(config.settings, before);
     applyTheme();
+    setLanguage(config.settings.language);
   }
 }
 
@@ -96,9 +101,9 @@ export function hotkeyConflict(keys: string, ownerId: string): string | undefine
   if (!keys) return;
   const norm = (k: string) => k.toLowerCase().split("+").sort().join("+");
   const n = norm(keys);
-  for (const h of HOTKEYS) if (h.id !== ownerId && config.hotkeys[h.id] && norm(config.hotkeys[h.id]) === n) return `"${h.label}"`;
+  for (const h of HOTKEYS) if (h.id !== ownerId && config.hotkeys[h.id] && norm(config.hotkeys[h.id]) === n) return i18n.t.common.hotkeyLabel(i18n.t.hotkeys[h.id].label);
   const m = config.macros.find((m) => m.id !== ownerId && m.hotkey && norm(m.hotkey) === n);
-  if (m) return `macro "${m.name}"`;
+  if (m) return i18n.t.common.macroLabel(m.name);
 }
 
 export async function setHotkey(id: string, keys: string): Promise<boolean> {
@@ -143,8 +148,9 @@ export function micsMuted(): boolean | null {
 
 export async function toggleMics() {
   const r = await run<boolean | null>("toggle_mics");
-  if (r === null) toast("No microphone found", "info");
-  else if (r !== undefined) toast(r ? "Microphone muted" : "Microphone live", r ? "danger" : "success");
+  const t = i18n.t.audio;
+  if (r === null) toast(t.noMic, "info");
+  else if (r !== undefined) toast(r ? t.micMuted : t.micLive, r ? "danger" : "success");
   await refreshAudio();
 }
 

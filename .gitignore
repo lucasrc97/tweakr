@@ -4,7 +4,7 @@
 /ui/node_modules/
 /app/gen/schemas/
 
-# Segredos e dados locais — nunca versionar
+# Secrets and local data — never commit
 .env
 .env.*
 *.pem

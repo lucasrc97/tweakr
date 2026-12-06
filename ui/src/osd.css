@@ -27,6 +27,11 @@ body {
   text-overflow: ellipsis;
   box-shadow: 0 4px 16px rgb(0 0 0 / 0.35);
 }
+#text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .dot {
   flex: none;
   width: 10px;

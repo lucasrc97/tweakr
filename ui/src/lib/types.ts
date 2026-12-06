@@ -1,10 +1,12 @@
 // Types shared with the Rust backend (serde camelCase).
 
 export type Theme = "system" | "light" | "dark";
+export type Language = "en" | "pt-BR";
 export type HotkeyTarget = "checked" | "all";
 
 export interface Settings {
   theme: Theme;
+  language: Language;
   startWithWindows: boolean;
   closeToTray: boolean;
   beep: boolean;

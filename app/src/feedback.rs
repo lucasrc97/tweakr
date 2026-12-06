@@ -20,11 +20,14 @@ struct Notice<'a> {
     text: &'a str,
     /// "muted" | "live" | "info"
     tone: &'a str,
+    /// Language of `text`, for the notice page's `lang`.
+    lang: &'a str,
 }
 
 pub fn create_osd(app: &AppHandle) -> tauri::Result<()> {
+    let title = app.state::<AppState>().text().notice_title;
     let w = WebviewWindowBuilder::new(app, OSD, WebviewUrl::App("osd.html".into()))
-        .title("Tweakr notice")
+        .title(title)
         .inner_size(OSD_W, OSD_H)
         .decorations(false)
         .transparent(true)
@@ -50,27 +53,35 @@ pub fn create_osd(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
-fn settings(app: &AppHandle) -> (bool, bool) {
+/// Retitles the notice window after a language change.
+pub fn set_language(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window(OSD) {
+        let _ = w.set_title(app.state::<AppState>().text().notice_title);
+    }
+}
+
+fn settings(app: &AppHandle) -> (bool, bool, &'static str) {
     let s = app.state::<AppState>();
     let c = s.config.lock().unwrap();
-    (c.settings.beep, c.settings.osd)
+    (c.settings.beep, c.settings.osd, c.settings.language.code())
 }
 
 /// Mute/unmute feedback: low beep = muted, high beep = live.
 pub fn notify(app: &AppHandle, text: &str, muted: bool) {
-    let (beep, osd) = settings(app);
+    let (beep, osd, lang) = settings(app);
     if beep {
         std::thread::spawn(move || play_beep(if muted { 400 } else { 1000 }));
     }
     if osd {
-        show(app, text, if muted { "muted" } else { "live" });
+        show(app, text, if muted { "muted" } else { "live" }, lang);
     }
 }
 
 /// Neutral notice (nothing found, errors, macro started…).
 pub fn notice(app: &AppHandle, text: &str) {
-    if settings(app).1 {
-        show(app, text, "info");
+    let (_, osd, lang) = settings(app);
+    if osd {
+        show(app, text, "info", lang);
     }
 }
 
@@ -83,9 +94,9 @@ fn play_beep(freq: u32) {
     let _ = freq;
 }
 
-fn show(app: &AppHandle, text: &str, tone: &str) {
+fn show(app: &AppHandle, text: &str, tone: &str, lang: &str) {
     let Some(w) = app.get_webview_window(OSD) else { return };
-    let _ = app.emit_to(OSD, "osd", Notice { text, tone });
+    let _ = app.emit_to(OSD, "osd", Notice { text, tone, lang });
 
     // bottom center of the monitor with the cursor (fallback: primary)
     let mon = app

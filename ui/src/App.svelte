@@ -7,6 +7,7 @@
   import Settings from "./lib/pages/Settings.svelte";
   import { featureById } from "./lib/features/registry";
   import { app, nav, init, refreshAudio } from "./lib/state.svelte";
+  import { i18n } from "./lib/i18n/index.svelte";
 
   onMount(() => {
     init().then(refreshAudio);
@@ -36,7 +37,7 @@
     {#if app.error}
       <div class="fatal">
         <CircleAlert size={32} strokeWidth={1.5} />
-        <h2>Tweakr couldn't start</h2>
+        <h2>{i18n.t.app.startError}</h2>
         <p class="muted">{app.error}</p>
       </div>
     {:else if app.ready}
