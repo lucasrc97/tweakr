@@ -83,9 +83,20 @@ fn check_hotkey(cfg: &Config, owner: &str, keys: &str) -> Res<()> {
 fn reregister(app: &AppHandle, state: &AppState, owner: &str, undo: impl FnOnce(&mut Config)) -> Res<()> {
     let failed = hotkeys::register_all(app);
     if failed.iter().any(|f| f == owner) {
+        let mouse = state
+            .config
+            .lock()
+            .unwrap()
+            .active_hotkeys()
+            .iter()
+            .any(|(o, k)| o == owner && tweakr_macro::mouse_hotkeys::is_mouse(k));
         state.update(undo)?;
         hotkeys::register_all(app);
-        return Err("This hotkey is already taken by another program".into());
+        return Err(if mouse {
+            "Windows didn't allow Tweakr to watch the mouse buttons".into()
+        } else {
+            "This hotkey is already taken by another program".into()
+        });
     }
     Ok(())
 }

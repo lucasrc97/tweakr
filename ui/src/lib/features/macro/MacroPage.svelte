@@ -412,7 +412,12 @@
                     </span>
                   {:else if isClick(st)}
                     <span class="grow row click">
-                      <select class="btn-select" aria-label="Mouse button for step {i + 1}" bind:value={st.button}>
+                      <select
+                        class="btn-select"
+                        aria-label="Mouse button for step {i + 1}"
+                        value={st.button ?? "left"}
+                        onchange={(e) => (st.button = e.currentTarget.value as MouseButton)}
+                      >
                         {#each buttons as b (b)}<option value={b}>{buttonName[b]}</option>{/each}
                       </select>
                       {#if hasPosition(st)}

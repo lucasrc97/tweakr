@@ -111,18 +111,35 @@
   // Mouse side buttons: 3 = back (Mouse4), 4 = forward (Mouse5).
   const sideButton = (e: MouseEvent) => (e.button === 3 ? "Mouse4" : e.button === 4 ? "Mouse5" : null);
 
-  function onmousedown(e: MouseEvent) {
-    const b = sideButton(e);
-    if (!b) return;
-    e.preventDefault(); // never navigate back/forward
-    if (!recording || !allowMouse) return;
-    e.stopPropagation();
-    tryCommit([...mods(e), b].join("+"));
-  }
-
+  // Side buttons never navigate back/forward from this field.
   function swallowSide(e: MouseEvent) {
     if (sideButton(e)) e.preventDefault();
   }
+
+  // While recording, catch a side button anywhere in the window, not only over the field.
+  $effect(() => {
+    if (!recording) return;
+    const down = (e: MouseEvent) => {
+      const b = sideButton(e);
+      if (!b) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (allowMouse) tryCommit([...mods(e), b].join("+"));
+    };
+    const swallow = (e: MouseEvent) => {
+      if (!sideButton(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    window.addEventListener("mousedown", down, true);
+    window.addEventListener("mouseup", swallow, true);
+    window.addEventListener("auxclick", swallow, true);
+    return () => {
+      window.removeEventListener("mousedown", down, true);
+      window.removeEventListener("mouseup", swallow, true);
+      window.removeEventListener("auxclick", swallow, true);
+    };
+  });
 
   function commit(v: string) {
     stop();
@@ -146,7 +163,7 @@
   title={recording ? "Esc to cancel" + (allowPlain ? "" : ", Backspace to clear") : "Click to change"}
   onclick={start}
   {onkeydown}
-  {onmousedown}
+  onmousedown={swallowSide}
   onmouseup={swallowSide}
   onauxclick={swallowSide}
   onblur={stop}

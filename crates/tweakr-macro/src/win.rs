@@ -220,7 +220,10 @@ unsafe extern "system" fn mouse_proc(code: i32, wp: WPARAM, lp: LPARAM) -> LRESU
             WM_LBUTTONDOWN | WM_LBUTTONUP => Some((MouseButton::Left, msg == WM_LBUTTONDOWN)),
             WM_RBUTTONDOWN | WM_RBUTTONUP => Some((MouseButton::Right, msg == WM_RBUTTONDOWN)),
             WM_MBUTTONDOWN | WM_MBUTTONUP => Some((MouseButton::Middle, msg == WM_MBUTTONDOWN)),
-            WM_XBUTTONDOWN | WM_XBUTTONUP => side_button(m.mouseData).map(|b| (b, msg == WM_XBUTTONDOWN)),
+            // A side button that is a hotkey runs its hotkey and is not recorded.
+            WM_XBUTTONDOWN | WM_XBUTTONUP => side_button(m.mouseData)
+                .filter(|b| !crate::mouse_hotkeys::is_hotkey(*b))
+                .map(|b| (b, msg == WM_XBUTTONDOWN)),
             _ => None,
         };
         if (ev.is_some() || msg == WM_MOUSEWHEEL) && m.flags & LLMHF_INJECTED == 0 {
@@ -424,6 +427,12 @@ fn send(inputs: &[INPUT]) {
     unsafe {
         SendInput(inputs, size_of::<INPUT>() as i32);
     }
+}
+
+/// Taps an unassigned key (VK 0xFF) so that releasing a lone Alt or Win key
+/// does nothing; used after a mouse hotkey swallowed the click in between.
+pub(crate) fn cancel_lone_modifier() {
+    send(&[key_input(0xFF, false, false), key_input(0xFF, false, true)]);
 }
 
 fn key_input(vk: u16, extended: bool, up: bool) -> INPUT {

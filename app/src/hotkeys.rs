@@ -35,9 +35,13 @@ pub fn parse(keys: &str) -> Result<Shortcut, String> {
         .ok_or_else(|| format!("\"{keys}\" can't be used as a hotkey"))
 }
 
-/// Checks that a hotkey can be registered: a keyboard shortcut or a mouse side button.
+/// Checks that a hotkey can be registered: a keyboard shortcut or, on
+/// Windows, a mouse side button.
 pub fn validate(keys: &str) -> Result<(), String> {
     if mouse_hotkeys::is_mouse(keys) {
+        if !cfg!(windows) {
+            return Err("Mouse buttons can only be hotkeys on Windows".into());
+        }
         return MouseHotkey::parse(keys, "")
             .map(|_| ())
             .ok_or_else(|| format!("\"{keys}\" can't be used as a hotkey"));
@@ -46,14 +50,18 @@ pub fn validate(keys: &str) -> Result<(), String> {
 }
 
 /// Hands the mouse side-button hotkeys to the mouse hook.
-fn set_mouse(app: &AppHandle, list: Vec<MouseHotkey>) {
+/// Returns false when the hook could not be installed.
+fn set_mouse(app: &AppHandle, list: Vec<MouseHotkey>) -> bool {
     #[cfg(windows)]
     {
         let app = app.clone();
-        mouse_hotkeys::set(list, move |owner| dispatch(&app, &owner));
+        mouse_hotkeys::set(list, move |owner| dispatch(&app, &owner))
     }
     #[cfg(not(windows))]
-    let _ = (app, list);
+    {
+        let _ = app;
+        list.is_empty()
+    }
 }
 
 /// Unregisters everything and registers the current hotkeys again
@@ -86,7 +94,10 @@ pub fn register_all(app: &AppHandle) -> Vec<String> {
         }
     }
     drop(map);
-    set_mouse(app, mouse);
+    let owners: Vec<String> = mouse.iter().map(|h| h.owner.clone()).collect();
+    if !set_mouse(app, mouse) {
+        failed.extend(owners);
+    }
     failed
 }
 
