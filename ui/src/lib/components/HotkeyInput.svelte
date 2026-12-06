@@ -5,6 +5,7 @@
   // Global hotkeys also accept the mouse side buttons (Mouse4, Mouse5), alone or with modifiers.
   import Keycaps from "./Keycaps.svelte";
   import { hotkeyConflict, pauseHotkeys } from "../state.svelte";
+  import { i18n } from "../i18n/index.svelte";
 
   let {
     value = $bindable(""),
@@ -12,7 +13,7 @@
     ownerId = "",
     allowPlain = false,
     allowMouse = !allowPlain,
-    placeholder = "None",
+    placeholder,
     onchange,
   }: {
     value?: string;
@@ -27,6 +28,7 @@
     onchange?: (v: string) => void;
   } = $props();
 
+  const t = $derived(i18n.t.hotkeyInput);
   let recording = $state(false);
   let preview = $state("");
   let conflict = $state(false);
@@ -86,12 +88,12 @@
     }
     const k = keyName(e);
     if (!k) {
-      preview = "This key can't be used";
+      preview = t.keyNotUsable;
       conflict = true;
       return;
     }
     if (m.length === 0 && !allowPlain && !/^F\d+$/.test(k)) {
-      preview = "Add Ctrl, Alt, Shift or Win";
+      preview = t.addModifier;
       conflict = false;
       return;
     }
@@ -101,7 +103,7 @@
   function tryCommit(combo: string) {
     const owner = ownerId ? hotkeyConflict(combo, ownerId) : undefined;
     if (owner) {
-      preview = `Used by ${owner}`;
+      preview = t.usedBy(owner);
       conflict = true;
       return;
     }
@@ -159,8 +161,8 @@
 <button
   class="hk"
   class:recording
-  aria-label="{label}: {value || 'none'}. Click to change"
-  title={recording ? "Esc to cancel" + (allowPlain ? "" : ", Backspace to clear") : "Click to change"}
+  aria-label={t.ariaLabel(label, value || t.noneLower)}
+  title={recording ? t.escToCancel + (allowPlain ? "" : t.backspaceToClear) : t.clickToChange}
   onclick={start}
   {onkeydown}
   onmousedown={swallowSide}
@@ -169,11 +171,11 @@
   onblur={stop}
 >
   {#if recording}
-    <span class="hint" class:conflict>{preview || (allowMouse ? "Press keys or a mouse side button…" : "Press keys…")}</span>
+    <span class="hint" class:conflict aria-live="polite">{preview || (allowMouse ? t.pressKeysOrMouse : t.pressKeys)}</span>
   {:else if value}
     <Keycaps keys={value} />
   {:else}
-    <span class="hint">{placeholder}</span>
+    <span class="hint">{placeholder ?? t.none}</span>
   {/if}
 </button>
 

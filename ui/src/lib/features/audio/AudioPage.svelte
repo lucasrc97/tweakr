@@ -15,6 +15,7 @@
   import {
     HOTKEYS, audio, config, micsMuted, toggleMics, setChecked, setHotkeyTarget, setHotkey, setAudioHold, toast,
   } from "../../state.svelte";
+  import { i18n } from "../../i18n/index.svelte";
   import type { HotkeyTarget } from "../../types";
   import { isHeld, setMute, setVolume } from "./control";
 
@@ -26,7 +27,8 @@
   const apps = $derived(snap?.apps ?? []);
   const mics = $derived(snap?.mics ?? []);
   const allMuted = $derived(micsMuted());
-  const audioHotkeys = HOTKEYS.filter((h) => h.group === "Audio");
+  const audioHotkeys = HOTKEYS.filter((h) => h.group === "audio");
+  const t = $derived(i18n.t.audio);
 </script>
 
 {#snippet muteBtn(muted: boolean, label: string, onclick: () => void, mic = false)}
@@ -37,10 +39,10 @@
   </button>
 {/snippet}
 
-<PageHeader title="Audio" description="Volume and mute for each app and your microphones, without opening the Windows sound settings.">
+<PageHeader title={t.name} description={t.pageDescription}>
   {#snippet actions()}
     <Button variant={allMuted ? "danger" : "secondary"} icon={allMuted ? MicOff : Mic} onclick={toggleMics} disabled={allMuted === null}>
-      {allMuted ? "Unmute microphone" : "Mute microphone"}
+      {allMuted ? t.unmuteMic : t.muteMic}
     </Button>
   {/snippet}
 </PageHeader>
@@ -48,15 +50,15 @@
 <Tabs
   bind:value={tab}
   items={[
-    { id: "sound", label: "Sound", count: apps.length },
-    { id: "mic", label: "Microphone", count: mics.length },
-    { id: "hotkeys", label: "Hotkeys" },
+    { id: "sound", label: t.tabSound, count: apps.length },
+    { id: "mic", label: t.tabMic, count: mics.length },
+    { id: "hotkeys", label: i18n.t.common.hotkeys },
   ]}
 />
 
 <div class="content">
   {#if audio.error && !snap}
-    <Card><p class="err">Couldn't read the audio devices: {audio.error}</p></Card>
+    <Card><p class="err">{t.readError(audio.error)}</p></Card>
   {:else if tab === "sound"}
     <Card padded={false}>
       {#if snap?.output}
@@ -64,41 +66,41 @@
         <div class="line device">
           <span class="dev-ico"><Speaker size={20} strokeWidth={1.5} /></span>
           <div class="grow">
-            <div class="name">Output</div>
+            <div class="name">{t.output}</div>
             <div class="subtle">{out.name}</div>
           </div>
-          {@render muteBtn(out.muted, out.muted ? "Unmute output" : "Mute output", () => {
+          {@render muteBtn(out.muted, out.muted ? t.unmuteOutput : t.muteOutput, () => {
             out.muted = !out.muted;
             setMute("output", "", out.muted);
           })}
-          <div class="slider"><Slider label="Output volume" bind:value={out.volume} oninput={(v) => setVolume("output", "", v)} /></div>
+          <div class="slider"><Slider label={t.outputVolume} bind:value={out.volume} oninput={(v) => setVolume("output", "", v)} /></div>
           <span class="pct">{out.volume}</span>
         </div>
       {:else}
-        <div class="line device subtle">No output device found.</div>
+        <div class="line device subtle">{t.noOutput}</div>
       {/if}
     </Card>
 
     <div class="spacer"></div>
 
-    <Card title="Apps playing sound" description="Check the apps the sound hotkey should mute.">
+    <Card title={t.appsPlaying} description={t.appsPlayingHelp}>
       {#snippet actions()}
-        <span class="subtle">Hotkey mutes</span>
+        <span class="subtle">{t.hotkeyMutes}</span>
         <Segmented
-          label="Apps muted by the hotkey"
+          label={t.hotkeyTargetLabel}
           value={config.audio.hotkeyTarget}
           onchange={(v) => setHotkeyTarget(v as HotkeyTarget)}
-          items={[{ id: "checked", label: "Checked" }, { id: "all", label: "All" }]}
+          items={[{ id: "checked", label: t.targetChecked }, { id: "all", label: t.targetAll }]}
         />
       {/snippet}
       {#if apps.length === 0}
-        <EmptyState icon={AudioLines} title="No app is playing sound" text="Apps show up here while they play audio." />
+        <EmptyState icon={AudioLines} title={t.noAppPlaying} text={t.noAppPlayingHelp} />
       {:else}
         <ul class="apps">
           {#each apps as a (a.id)}
             <li class="line" class:dim={a.muted}>
               <Checkbox
-                label="Mute {a.name} with the hotkey"
+                label={t.muteWithHotkey(a.name)}
                 checked={config.audio.hotkeyTarget === "all" || config.audio.checkedApps.includes(a.id)}
                 disabled={config.audio.hotkeyTarget === "all"}
                 onchange={(v) => setChecked(a.id, v)}
@@ -108,21 +110,21 @@
                 <div class="name">{a.name}</div>
                 <div class="subtle mono">{a.id}</div>
               </div>
-              {@render muteBtn(a.muted, a.muted ? `Unmute ${a.name}` : `Mute ${a.name}`, () => {
+              {@render muteBtn(a.muted, a.muted ? t.unmute(a.name) : t.mute(a.name), () => {
                 a.muted = !a.muted;
                 setMute("app", a.id, a.muted);
               })}
-              <div class="slider"><Slider label="Volume of {a.name}" bind:value={a.volume} oninput={(v) => setVolume("app", a.id, v)} /></div>
+              <div class="slider"><Slider label={t.volumeOf(a.name)} bind:value={a.volume} oninput={(v) => setVolume("app", a.id, v)} /></div>
               <span class="pct">{a.volume}</span>
             </li>
           {/each}
         </ul>
-        <p class="hint subtle"><RefreshCw size={12} /> Your checks are saved, so an app comes back checked the next time it plays sound.</p>
+        <p class="hint subtle"><RefreshCw size={12} /> {t.checksSaved}</p>
       {/if}
     </Card>
   {:else if tab === "mic"}
     {#if mics.length === 0}
-      <Card><EmptyState icon={MicOff} title="No microphone found" text="Connect a microphone and it shows up here." /></Card>
+      <Card><EmptyState icon={MicOff} title={t.noMic} text={t.noMicHelp} /></Card>
     {:else}
       <Card padded={false}>
         {#each mics as m (m.id)}
@@ -132,13 +134,13 @@
             </span>
             <div class="grow">
               <div class="name">{m.name}</div>
-              <Badge tone={m.muted ? "danger" : "success"} dot>{m.muted ? "Muted" : "Live"}</Badge>
+              <Badge tone={m.muted ? "danger" : "success"} dot>{m.muted ? t.muted : t.live}</Badge>
             </div>
-            {@render muteBtn(m.muted, m.muted ? `Unmute ${m.name}` : `Mute ${m.name}`, () => {
+            {@render muteBtn(m.muted, m.muted ? t.unmute(m.name) : t.mute(m.name), () => {
               m.muted = !m.muted;
               setMute("mic", m.id, m.muted);
             }, true)}
-            <div class="slider"><Slider label="Level of {m.name}" bind:value={m.volume} oninput={(v) => setVolume("mic", m.id, v)} /></div>
+            <div class="slider"><Slider label={t.levelOf(m.name)} bind:value={m.volume} oninput={(v) => setVolume("mic", m.id, v)} /></div>
             <span class="pct">{m.volume}</span>
           </div>
         {/each}
@@ -147,40 +149,36 @@
 
     <div class="spacer"></div>
 
-    <Card title="Using the microphone now">
+    <Card title={t.usingMic}>
       <div class="chips">
         {#each snap?.micApps ?? [] as name (name)}
           <span class="chip"><AppIcon {name} size={20} />{name}</span>
         {:else}
-          <span class="subtle">No app is using the microphone.</span>
+          <span class="subtle">{t.noAppUsingMic}</span>
         {/each}
       </div>
     </Card>
 
     <div class="note">
       <Info size={16} strokeWidth={1.75} />
-      <p>
-        Mute is applied to the device itself, like the Windows Mute button, so apps like Discord keep the microphone after you unmute.
-        There is no per-app microphone mute: Windows ties it to the device.
-      </p>
+      <p>{t.micNote}</p>
     </div>
   {:else}
     {#each audioHotkeys as h (h.id)}
-      <SettingRow icon={Keyboard} title={h.label} description={h.description}>
+      {@const hk = i18n.t.hotkeys[h.id]}
+      <SettingRow icon={Keyboard} title={hk.label} description={hk.description}>
         <HotkeyInput
-          label={h.label}
+          label={hk.label}
           ownerId={h.id}
           value={config.hotkeys[h.id] ?? ""}
-          onchange={async (v) => (await setHotkey(h.id, v)) && toast(v ? `Hotkey set to ${v}` : "Hotkey removed", "success")}
+          onchange={async (v) =>
+            (await setHotkey(h.id, v)) && toast(v ? i18n.t.common.hotkeySet(v) : i18n.t.common.hotkeyRemoved, "success")}
         />
       </SettingRow>
     {/each}
     <div class="note">
       <Info size={16} strokeWidth={1.75} />
-      <p>
-        Mute works as a group: if any item is live, all of them are muted; if all are muted, all are unmuted.
-        Hotkeys are paused while you record a new one.
-      </p>
+      <p>{t.hotkeysNote}</p>
     </div>
   {/if}
 </div>

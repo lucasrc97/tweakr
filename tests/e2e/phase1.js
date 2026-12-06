@@ -41,6 +41,31 @@ steps.push({
 });
 
 steps.push({
+  name: "settings-language",
+  async run() {
+    const pick = (sel, value) => {
+      sel.value = value;
+      sel.dispatchEvent(new Event("change", { bubbles: true }));
+    };
+    const en = $('select[aria-label="Language"]');
+    assert(en, "language select");
+    assert(en.value === "en" && (await cfg()).settings.language === "en", "English by default");
+    assert(byText("option", "Português (Brasil)"), "Portuguese named in Portuguese");
+    pick(en, "pt-BR");
+    await until(async () => (await cfg()).settings.language === "pt-BR", "Portuguese saved");
+    await until(() => $("h1")?.textContent === "Configurações", "Portuguese settings title");
+    assert(document.documentElement.lang === "pt-BR", "html lang is pt-BR");
+    assert(byText("nav button", "Início"), "sidebar in Portuguese");
+    assert($('button[role="switch"][aria-label="Bipe"]'), "toggle labels in Portuguese");
+    pick($('select[aria-label="Idioma"]'), "en");
+    await until(async () => (await cfg()).settings.language === "en", "English saved again");
+    await until(() => $("h1")?.textContent === "Settings", "English settings title");
+    assert(document.documentElement.lang === "en", "html lang is en");
+    assertEnglish();
+  },
+});
+
+steps.push({
   name: "hotkey-change-and-conflict",
   async run() {
     await nav("Home");

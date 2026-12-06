@@ -3,6 +3,7 @@
 // entry here. The sidebar, the home screen and navigation pick it up.
 import type { Component } from "svelte";
 import { AudioLines, Keyboard } from "@lucide/svelte";
+import { i18n } from "../i18n/index.svelte";
 import AudioPage from "./audio/AudioPage.svelte";
 import AudioSummary from "./audio/AudioSummary.svelte";
 import MacroPage from "./macro/MacroPage.svelte";
@@ -10,8 +11,9 @@ import MacroSummary from "./macro/MacroSummary.svelte";
 
 export interface FeatureDef {
   id: string;
-  name: string;
-  description: string;
+  /** Read from `i18n.t`, so it follows the language setting. */
+  readonly name: string;
+  readonly description: string;
   icon: Component<any>;
   page: Component;
   /** Optional summary card shown on the home screen. */
@@ -21,16 +23,24 @@ export interface FeatureDef {
 export const features: FeatureDef[] = [
   {
     id: "audio",
-    name: "Audio",
-    description: "Per-app volume and mute, microphone mute and hotkeys.",
+    get name() {
+      return i18n.t.audio.name;
+    },
+    get description() {
+      return i18n.t.audio.description;
+    },
     icon: AudioLines,
     page: AudioPage,
     summary: AudioSummary,
   },
   {
     id: "macro",
-    name: "Macros",
-    description: "Record keyboard and mouse sequences and replay them with a hotkey.",
+    get name() {
+      return i18n.t.macro.name;
+    },
+    get description() {
+      return i18n.t.macro.description;
+    },
     icon: Keyboard,
     page: MacroPage,
     summary: MacroSummary,

@@ -5,12 +5,14 @@
   import HotkeyInput from "../components/HotkeyInput.svelte";
   import { features } from "../features/registry";
   import { HOTKEYS, config, go, setHotkey, saveMacro, toast } from "../state.svelte";
+  import { i18n } from "../i18n/index.svelte";
   import type { Macro } from "../types";
 
+  const t = $derived(i18n.t.home);
   const hour = new Date().getHours();
-  const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+  const greeting = $derived(hour < 12 ? t.morning : hour < 18 ? t.afternoon : t.evening);
 
-  const saved = (v: string) => toast(v ? `Hotkey set to ${v}` : "Hotkey removed", "success");
+  const saved = (v: string) => toast(v ? i18n.t.common.hotkeySet(v) : i18n.t.common.hotkeyRemoved, "success");
   const enabledMacros = $derived(config.macros.filter((m) => m.enabled));
 
   async function setMacroKey(m: Macro, keys: string) {
@@ -21,7 +23,7 @@
   }
 </script>
 
-<PageHeader title={greeting} description="Your Windows tools in one place." />
+<PageHeader title={greeting} description={t.description} />
 
 <div class="grid">
   {#each features as f (f.id)}
@@ -33,7 +35,7 @@
           <h3>{f.name}</h3>
           <p class="subtle">{f.description}</p>
         </div>
-        <button class="open" onclick={() => go(f.id)} aria-label="Open {f.name}" title="Open {f.name}">
+        <button class="open" onclick={() => go(f.id)} aria-label={t.open(f.name)} title={t.open(f.name)}>
           <ArrowRight size={18} strokeWidth={1.75} />
         </button>
       </header>
@@ -47,21 +49,22 @@
 
 <div class="spacer"></div>
 
-<Card title="Hotkeys" description="Click a hotkey to change it. Esc cancels, Backspace removes it.">
+<Card title={i18n.t.common.hotkeys} description={t.hotkeysHelp}>
   {#snippet actions()}<Command size={18} strokeWidth={1.5} class="muted" />{/snippet}
   <ul class="hk">
     {#each HOTKEYS as h (h.id)}
+      {@const label = i18n.t.hotkeys[h.id].label}
       <li>
-        <span class="grow">{h.label}</span>
-        <span class="subtle from">{h.group}</span>
-        <HotkeyInput label={h.label} ownerId={h.id} value={config.hotkeys[h.id] ?? ""} onchange={async (v) => (await setHotkey(h.id, v)) && saved(v)} />
+        <span class="grow">{label}</span>
+        <span class="subtle from">{i18n.t.hotkeyGroups[h.group]}</span>
+        <HotkeyInput {label} ownerId={h.id} value={config.hotkeys[h.id] ?? ""} onchange={async (v) => (await setHotkey(h.id, v)) && saved(v)} />
       </li>
     {/each}
     {#each enabledMacros as m (m.id)}
       <li>
         <span class="grow name">{m.name}</span>
-        <span class="subtle from">Macro</span>
-        <HotkeyInput label="Hotkey for {m.name}" ownerId={m.id} value={m.hotkey} onchange={(v) => setMacroKey(m, v)} />
+        <span class="subtle from">{i18n.t.common.macro}</span>
+        <HotkeyInput label={t.hotkeyFor(m.name)} ownerId={m.id} value={m.hotkey} onchange={(v) => setMacroKey(m, v)} />
       </li>
     {/each}
   </ul>
@@ -148,6 +151,7 @@
     text-overflow: ellipsis;
   }
   .from {
+    flex: none;
     width: 56px;
     margin: 0;
   }

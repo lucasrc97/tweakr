@@ -15,7 +15,8 @@
   import { call, message, on } from "../../api";
   import { config, player, saveMacro, deleteMacro, toast } from "../../state.svelte";
   import type { Macro, MacroStep, MouseButton, StepKind } from "../../types";
-  import { buttonName, describe, hasPosition, newId } from "./describe";
+  import { i18n, formatNumber } from "../../i18n/index.svelte";
+  import { describe, hasPosition, newId } from "./describe";
 
   let selectedId = $state(config.macros[0]?.id ?? "");
   let query = $state("");
@@ -26,7 +27,8 @@
   const current = $derived(config.macros.find((m) => m.id === selectedId));
 
   const kindIcon: Record<StepKind, any> = { key: Keyboard, mouse: MousePointerClick, wait: Timer, text: Type };
-  const kindName: Record<StepKind, string> = { key: "Key", mouse: "Mouse", wait: "Wait", text: "Text" };
+  const t = $derived(i18n.t.macro);
+  const c = $derived(i18n.t.common);
 
   // ---------- saving ----------
   // The effect below saves any edit of the selected macro after a short pause.
@@ -65,7 +67,7 @@
   async function setHotkey(m: Macro, keys: string) {
     const old = m.hotkey;
     m.hotkey = keys;
-    if (await saveNow(m)) toast(keys ? `Hotkey set to ${keys}` : "Hotkey removed", "success");
+    if (await saveNow(m)) toast(keys ? c.hotkeySet(keys) : c.hotkeyRemoved, "success");
     else {
       m.hotkey = old;
       savedJson.set(m.id, JSON.stringify(m));
@@ -81,7 +83,7 @@
   }
 
   async function newMacro() {
-    const m: Macro = { id: newId("m"), name: "New macro", hotkey: "", repeat: 1, speed: 1, enabled: true, steps: [] };
+    const m: Macro = { id: newId("m"), name: t.newMacro, hotkey: "", repeat: 1, speed: 1, enabled: true, steps: [] };
     config.macros.unshift(m);
     selectedId = m.id;
     query = "";
@@ -105,7 +107,7 @@
     clearTimeout(timers.get(current.id));
     await deleteMacro(current.id);
     selectedId = config.macros[Math.min(i, config.macros.length - 1)]?.id ?? "";
-    toast(`"${name}" deleted`, "info");
+    toast(t.deleted(name), "info");
   }
 
   function select(id: string) {
@@ -206,7 +208,7 @@
     if (!m) return;
     m.steps = [...r.base, ...steps];
     await saveNow(m);
-    toast(steps.length ? `Recorded ${steps.length} ${steps.length === 1 ? "step" : "steps"}` : "Nothing was recorded", steps.length ? "success" : "info");
+    toast(steps.length ? t.recorded(steps.length) : t.nothingRecorded, steps.length ? "success" : "info");
   }
 
   onMount(() => {
@@ -258,16 +260,16 @@
   const totalMs = $derived(shown.reduce((s, st) => s + (Number(st.delayMs) || 0), 0));
 </script>
 
-<PageHeader title="Macros" description="Record keyboard and mouse sequences and replay them with a hotkey.">
+<PageHeader title={t.name} description={t.description}>
   {#snippet actions()}
-    <Button variant="primary" icon={Plus} onclick={newMacro} disabled={!!rec}>New macro</Button>
+    <Button variant="primary" icon={Plus} onclick={newMacro} disabled={!!rec}>{t.newMacro}</Button>
   {/snippet}
 </PageHeader>
 
 {#if config.macros.length === 0}
   <div class="panel">
-    <EmptyState icon={Clapperboard} title="No macros yet" text="Create a macro, record what you do with the keyboard and mouse, and replay it with a hotkey.">
-      <Button variant="primary" icon={Plus} onclick={newMacro}>New macro</Button>
+    <EmptyState icon={Clapperboard} title={t.noMacros} text={t.noMacrosHelp}>
+      <Button variant="primary" icon={Plus} onclick={newMacro}>{t.newMacro}</Button>
     </EmptyState>
   </div>
 {:else}
@@ -275,118 +277,115 @@
     <aside class="panel list">
       <div class="search">
         <Search size={16} strokeWidth={1.75} />
-        <input placeholder="Search macros" bind:value={query} aria-label="Search macros" />
+        <input placeholder={t.search} bind:value={query} aria-label={t.search} />
       </div>
       <ul>
         {#each filtered as m (m.id)}
           <li>
             <button class="mi" class:active={m.id === selectedId} onclick={() => select(m.id)} disabled={!!rec}>
               <span class="grow">
-                <span class="mname" class:off={!m.enabled}>{m.name || "Untitled"}</span>
+                <span class="mname" class:off={!m.enabled}>{m.name || c.untitled}</span>
                 <span class="subtle">
-                  {#if player.playing === m.id}<span class="live">Playing</span> ·{/if}
-                  {m.steps.length} {m.steps.length === 1 ? "step" : "steps"}{m.enabled ? "" : " · off"}
+                  {#if player.playing === m.id}<span class="live">{c.playing}</span> ·{/if}
+                  {c.steps(m.steps.length)}{m.enabled ? "" : ` · ${c.off}`}
                 </span>
               </span>
               {#if m.hotkey}<Keycaps keys={m.hotkey} small />{/if}
             </button>
           </li>
         {:else}
-          <li class="subtle pad">No macro matches "{query}".</li>
+          <li class="subtle pad">{t.noMatch(query)}</li>
         {/each}
       </ul>
     </aside>
 
     <section class="panel editor">
       {#if !current}
-        <EmptyState icon={Clapperboard} title="Select a macro" text="Pick a macro on the left to edit it." />
+        <EmptyState icon={Clapperboard} title={t.select} text={t.selectHelp} />
       {:else}
         <div class="ed-head">
-          <input class="title" bind:value={current.name} aria-label="Macro name" placeholder="Untitled" use:selectName disabled={!!rec} />
-          <Toggle label={current.enabled ? "Macro on" : "Macro off"} checked={current.enabled} onchange={(v) => current && setEnabled(current, v)} disabled={!!rec} />
-          <Button variant={confirmDelete ? "danger" : "subtle"} icon={Trash2} title={confirmDelete ? "Click again to delete" : "Delete macro"} onclick={remove} disabled={!!rec}>
-            {#if confirmDelete}Delete?{/if}
+          <input class="title" bind:value={current.name} aria-label={t.macroName} placeholder={c.untitled} use:selectName disabled={!!rec} />
+          <Toggle label={current.enabled ? t.macroOn : t.macroOff} checked={current.enabled} onchange={(v) => current && setEnabled(current, v)} disabled={!!rec} />
+          <Button variant={confirmDelete ? "danger" : "subtle"} icon={Trash2} title={confirmDelete ? t.clickAgainToDelete : t.deleteMacro} onclick={remove} disabled={!!rec}>
+            {#if confirmDelete}{t.deleteConfirm}{/if}
           </Button>
         </div>
 
         {#if rec}
           <div class="bar recbar">
             <span class="pulse"></span>
-            <strong>Recording</strong>
+            <strong>{t.recording}</strong>
             <span class="mono">{fmt(elapsed)}</span>
-            <span class="grow subtle">Switch to the target window and work normally. <Keycaps keys="Esc" small /> stops.</span>
-            <Button variant="danger" icon={Square} onclick={stopRec}>Stop</Button>
+            <span class="grow subtle">{t.recordingHelp} <Keycaps keys="Esc" small /> {t.stops}</span>
+            <Button variant="danger" icon={Square} onclick={stopRec}>{t.stop}</Button>
           </div>
         {:else if isPlaying}
           <div class="bar playbar">
             <Play size={16} strokeWidth={2} />
-            <strong>{countdown > 0 ? `Starting in ${countdown}…` : "Playing…"}</strong>
-            <span class="grow subtle">{countdown > 0 ? "Switch to the target window." : current.hotkey ? `Press ${current.hotkey} or Stop to end.` : "Press Stop to end."}</span>
-            <Button variant="danger" icon={Square} onclick={stopPlay}>Stop</Button>
+            <strong>{countdown > 0 ? t.startingIn(countdown) : t.playingEllipsis}</strong>
+            <span class="grow subtle">{countdown > 0 ? t.switchWindow : current.hotkey ? t.pressHotkeyOrStop(current.hotkey) : t.pressStop}</span>
+            <Button variant="danger" icon={Square} onclick={stopPlay}>{t.stop}</Button>
           </div>
         {:else}
           <div class="bar toolbar">
-            <Button icon={Circle} onclick={startRec} disabled={!!player.playing}>Record</Button>
-            <Button icon={Play} disabled={current.steps.length === 0 || !!player.playing} onclick={test} title="Plays after 3 seconds, so you can switch windows">Test</Button>
+            <Button icon={Circle} onclick={startRec} disabled={!!player.playing}>{t.record}</Button>
+            <Button icon={Play} disabled={current.steps.length === 0 || !!player.playing} onclick={test} title={t.testHelp}>{t.test}</Button>
             <span class="grow"></span>
-            <span class="subtle">{shown.length} {shown.length === 1 ? "step" : "steps"} · {(totalMs / 1000).toFixed(1)} s</span>
+            <span class="subtle">{c.steps(shown.length)} · {t.seconds(formatNumber(totalMs / 1000, 1))}</span>
           </div>
         {/if}
 
         <div class="opts">
           <div>
-            <span class="olabel">Hotkey</span>
-            <HotkeyInput label="Macro hotkey" ownerId={current.id} value={current.hotkey} onchange={(v) => current && setHotkey(current, v)} />
+            <span class="olabel">{t.hotkey}</span>
+            <HotkeyInput label={t.macroHotkey} ownerId={current.id} value={current.hotkey} onchange={(v) => current && setHotkey(current, v)} />
           </div>
           <div>
-            <span class="olabel">Repeat</span>
+            <span class="olabel">{t.repeat}</span>
             <span class="row">
-              <TextField label="Times to run" type="number" min={0} max={9999} bind:value={current.repeat} width="88px" suffix="×" disabled={!!rec} />
-              <span class="subtle">0 = until stopped</span>
+              <TextField label={t.timesToRun} type="number" min={0} max={9999} bind:value={current.repeat} width="88px" suffix="×" disabled={!!rec} />
+              <span class="subtle">{t.untilStopped}</span>
             </span>
           </div>
           <div>
-            <span class="olabel">Speed</span>
+            <span class="olabel">{t.speed}</span>
             <Segmented
-              label="Playback speed"
+              label={t.playbackSpeed}
               value={String(current.speed)}
               onchange={(v) => current && (current.speed = Number(v))}
               items={[
-                { id: "0.5", label: "0.5×" },
-                { id: "1", label: "1×" },
-                { id: "2", label: "2×" },
-                { id: "4", label: "4×" },
+                ...["0.5", "1", "2", "4"].map((id) => ({ id, label: `${formatNumber(Number(id), id === "0.5" ? 1 : 0)}×` })),
               ]}
             />
           </div>
           {#if hasRecordedClicks}
             <div>
-              <span class="olabel">Clicks</span>
+              <span class="olabel">{t.clicks}</span>
               <span class="row">
                 <Segmented
-                  label="Where every click happens"
+                  label={t.whereEveryClick}
                   value={clickTarget}
                   onchange={setClickTarget}
                   items={[
-                    { id: "recorded", label: "Recorded position" },
-                    { id: "cursor", label: "Where the mouse is" },
+                    { id: "recorded", label: t.recordedPosition },
+                    { id: "cursor", label: t.whereMouseIs },
                   ]}
                 />
-                {#if !clickTarget}<span class="subtle">Mixed</span>{/if}
+                {#if !clickTarget}<span class="subtle">{t.mixed}</span>{/if}
               </span>
             </div>
           {/if}
         </div>
 
         {#if shown.length === 0}
-          <EmptyState icon={Circle} title={rec ? "Waiting for input…" : "No steps yet"} text={rec ? "Type, click or scroll in another window." : "Click Record and do the sequence, or add steps below."} />
+          <EmptyState icon={Circle} title={rec ? t.waitingInput : t.noSteps} text={rec ? t.waitingInputHelp : t.noStepsHelp} />
         {:else}
           <ol class="steps">
             {#each shown as st, i (st.id)}
               {@const Icon = kindIcon[st.kind]}
               <li class="step">
                 <span class="idx">{i + 1}</span>
-                <span class="kind k-{st.kind}" title={kindName[st.kind]}><Icon size={16} strokeWidth={1.75} /></span>
+                <span class="kind k-{st.kind}" title={t.kinds[st.kind]}><Icon size={16} strokeWidth={1.75} /></span>
                 {#if rec}
                   <span class="grow desc">{describe(st)}</span>
                   <span class="subtle mono">{st.delayMs} ms</span>
@@ -396,16 +395,16 @@
                       class="grow txt"
                       class:empty={!st.text}
                       bind:value={st.text}
-                      placeholder="Text the macro will type…"
-                      aria-label="Text for step {i + 1}"
+                      placeholder={t.textPlaceholder}
+                      aria-label={t.textFor(i + 1)}
                       use:autofocus={st.id}
                     />
                   {:else if st.kind === "key"}
                     <span class="grow">
                       <HotkeyInput
-                        label="Key for step {i + 1}"
+                        label={t.keyFor(i + 1)}
                         allowPlain
-                        placeholder="Click and press a key"
+                        placeholder={t.pressAKey}
                         value={st.keys?.join("+") ?? ""}
                         onchange={(v) => (st.keys = v ? v.split("+") : [])}
                       />
@@ -414,36 +413,36 @@
                     <span class="grow row click">
                       <select
                         class="btn-select"
-                        aria-label="Mouse button for step {i + 1}"
+                        aria-label={t.buttonFor(i + 1)}
                         value={st.button ?? "left"}
                         onchange={(e) => (st.button = e.currentTarget.value as MouseButton)}
                       >
-                        {#each buttons as b (b)}<option value={b}>{buttonName[b]}</option>{/each}
+                        {#each buttons as b (b)}<option value={b}>{t.buttons[b]}</option>{/each}
                       </select>
                       {#if hasPosition(st)}
                         <Segmented
-                          label="Where step {i + 1} clicks"
+                          label={t.whereStepClicks(i + 1)}
                           value={st.atCursor ? "cursor" : "recorded"}
                           onchange={(v) => (st.atCursor = v === "cursor")}
                           items={[
-                            { id: "recorded", label: `At ${st.x}, ${st.y}` },
-                            { id: "cursor", label: "Where the mouse is" },
+                            { id: "recorded", label: t.atPosition(st.x ?? 0, st.y ?? 0) },
+                            { id: "cursor", label: t.whereMouseIs },
                           ]}
                         />
                       {:else}
-                        <span class="subtle">where the mouse is</span>
+                        <span class="subtle">{t.whereMouseIsLower}</span>
                       {/if}
                     </span>
                   {:else}
                     <span class="grow desc">{describe(st)}</span>
                   {/if}
-                  <span title={st.kind === "wait" ? "How long to wait" : "Wait before this step"}>
-                    <TextField label="Delay before step {i + 1}" type="number" min={0} bind:value={st.delayMs} width="104px" suffix="ms" />
+                  <span title={st.kind === "wait" ? t.howLongToWait : t.waitBefore}>
+                    <TextField label={t.delayBefore(i + 1)} type="number" min={0} bind:value={st.delayMs} width="104px" suffix="ms" />
                   </span>
                   <span class="tools">
-                    <button class="ib" title="Move up" aria-label="Move up" onclick={() => move(i, -1)} disabled={i === 0}><ChevronUp size={16} /></button>
-                    <button class="ib" title="Move down" aria-label="Move down" onclick={() => move(i, 1)} disabled={i === shown.length - 1}><ChevronDown size={16} /></button>
-                    <button class="ib" title="Remove step" aria-label="Remove step" onclick={() => delStep(i)}><X size={16} /></button>
+                    <button class="ib" title={t.moveUp} aria-label={t.moveUp} onclick={() => move(i, -1)} disabled={i === 0}><ChevronUp size={16} /></button>
+                    <button class="ib" title={t.moveDown} aria-label={t.moveDown} onclick={() => move(i, 1)} disabled={i === shown.length - 1}><ChevronDown size={16} /></button>
+                    <button class="ib" title={t.removeStep} aria-label={t.removeStep} onclick={() => delStep(i)}><X size={16} /></button>
                   </span>
                 {/if}
               </li>
@@ -453,15 +452,15 @@
 
         {#if !rec}
           <div class="add">
-            <span class="subtle">Add:</span>
-            <Button variant="subtle" icon={Type} onclick={() => addStep("text")}>Text</Button>
-            <Button variant="subtle" icon={Keyboard} onclick={() => addStep("key")}>Key</Button>
-            <Button variant="subtle" icon={MousePointerClick} onclick={() => addStep("mouse")}>Click</Button>
-            <Button variant="subtle" icon={Timer} onclick={() => addStep("wait")}>Wait</Button>
+            <span class="subtle">{t.add}</span>
+            <Button variant="subtle" icon={Type} onclick={() => addStep("text")}>{t.addKinds.text}</Button>
+            <Button variant="subtle" icon={Keyboard} onclick={() => addStep("key")}>{t.addKinds.key}</Button>
+            <Button variant="subtle" icon={MousePointerClick} onclick={() => addStep("mouse")}>{t.addKinds.mouse}</Button>
+            <Button variant="subtle" icon={Timer} onclick={() => addStep("wait")}>{t.addKinds.wait}</Button>
           </div>
           <p class="note subtle">
             <Info size={14} strokeWidth={1.75} />
-            Macros can't type into apps running as administrator unless Tweakr runs as administrator too. Some games block simulated input.
+            {t.adminNote}
           </p>
         {/if}
       {/if}
