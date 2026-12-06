@@ -14,8 +14,8 @@
   import EmptyState from "../../components/EmptyState.svelte";
   import { call, message, on } from "../../api";
   import { config, player, saveMacro, deleteMacro, toast } from "../../state.svelte";
-  import type { Macro, MacroStep, StepKind } from "../../types";
-  import { describe, newId } from "./describe";
+  import type { Macro, MacroStep, MouseButton, StepKind } from "../../types";
+  import { buttonName, describe, hasPosition, newId } from "./describe";
 
   let selectedId = $state(config.macros[0]?.id ?? "");
   let query = $state("");
@@ -136,6 +136,10 @@
     const s: MacroStep = { id: newId("s"), kind, delayMs: kind === "wait" ? 500 : 50 };
     if (kind === "text") s.text = "";
     if (kind === "key") s.keys = [];
+    if (kind === "mouse") {
+      s.button = "left";
+      s.atCursor = true; // a click added by hand has no recorded position
+    }
     current.steps.push(s);
     focusStep = s.id;
   }
@@ -148,6 +152,24 @@
 
   function delStep(i: number) {
     current?.steps.splice(i, 1);
+  }
+
+  // ---------- click target ----------
+  const isClick = (s: MacroStep) => s.kind === "mouse" && !s.scroll;
+  const buttons: MouseButton[] = ["left", "right", "middle", "back", "forward"];
+
+  /** "recorded" or "cursor" when every recorded click agrees, "" when mixed. Clicks added by hand don't count. */
+  const clickTarget = $derived.by(() => {
+    const clicks = (current?.steps ?? []).filter((s) => isClick(s) && hasPosition(s));
+    if (!clicks.length) return "";
+    const cursor = clicks.filter((s) => s.atCursor).length;
+    return cursor === clicks.length ? "cursor" : cursor === 0 ? "recorded" : "";
+  });
+  const hasRecordedClicks = $derived((current?.steps ?? []).some((s) => isClick(s) && hasPosition(s)));
+
+  function setClickTarget(t: string) {
+    // Clicks added by hand have no position, so they always click where the mouse is.
+    for (const s of current?.steps ?? []) if (isClick(s) && hasPosition(s)) s.atCursor = t === "cursor";
   }
 
   // ---------- recording ----------
@@ -337,6 +359,23 @@
               ]}
             />
           </div>
+          {#if hasRecordedClicks}
+            <div>
+              <span class="olabel">Clicks</span>
+              <span class="row">
+                <Segmented
+                  label="Where every click happens"
+                  value={clickTarget}
+                  onchange={setClickTarget}
+                  items={[
+                    { id: "recorded", label: "Recorded position" },
+                    { id: "cursor", label: "Where the mouse is" },
+                  ]}
+                />
+                {#if !clickTarget}<span class="subtle">Mixed</span>{/if}
+              </span>
+            </div>
+          {/if}
         </div>
 
         {#if shown.length === 0}
@@ -371,6 +410,25 @@
                         onchange={(v) => (st.keys = v ? v.split("+") : [])}
                       />
                     </span>
+                  {:else if isClick(st)}
+                    <span class="grow row click">
+                      <select class="btn-select" aria-label="Mouse button for step {i + 1}" bind:value={st.button}>
+                        {#each buttons as b (b)}<option value={b}>{buttonName[b]}</option>{/each}
+                      </select>
+                      {#if hasPosition(st)}
+                        <Segmented
+                          label="Where step {i + 1} clicks"
+                          value={st.atCursor ? "cursor" : "recorded"}
+                          onchange={(v) => (st.atCursor = v === "cursor")}
+                          items={[
+                            { id: "recorded", label: `At ${st.x}, ${st.y}` },
+                            { id: "cursor", label: "Where the mouse is" },
+                          ]}
+                        />
+                      {:else}
+                        <span class="subtle">where the mouse is</span>
+                      {/if}
+                    </span>
                   {:else}
                     <span class="grow desc">{describe(st)}</span>
                   {/if}
@@ -393,6 +451,7 @@
             <span class="subtle">Add:</span>
             <Button variant="subtle" icon={Type} onclick={() => addStep("text")}>Text</Button>
             <Button variant="subtle" icon={Keyboard} onclick={() => addStep("key")}>Key</Button>
+            <Button variant="subtle" icon={MousePointerClick} onclick={() => addStep("mouse")}>Click</Button>
             <Button variant="subtle" icon={Timer} onclick={() => addStep("wait")}>Wait</Button>
           </div>
           <p class="note subtle">
@@ -637,6 +696,19 @@
   .k-text {
     background: var(--surface-active);
     color: var(--text-2);
+  }
+  .click {
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  .btn-select {
+    height: 32px;
+    padding: 0 var(--space-2);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
   }
   .desc {
     overflow: hidden;

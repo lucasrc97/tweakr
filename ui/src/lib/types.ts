@@ -12,7 +12,7 @@ export interface Settings {
 }
 
 export type StepKind = "key" | "mouse" | "wait" | "text";
-export type MouseButton = "left" | "right" | "middle";
+export type MouseButton = "left" | "right" | "middle" | "back" | "forward";
 
 export interface MacroStep {
   id: string;
@@ -24,6 +24,7 @@ export interface MacroStep {
   x?: number;
   y?: number;
   scroll?: number; // wheel notches (+ up, - down)
+  atCursor?: boolean; // click wherever the mouse is, not at x/y
 }
 
 export interface Macro {

@@ -64,7 +64,7 @@ pub fn step_inputs(s: &MacroStep) -> Result<Vec<Input>, String> {
                 out.push(Input::Wheel(n * 120));
             } else {
                 let b = s.button.unwrap_or(MouseButton::Left);
-                if let (Some(x), Some(y)) = (s.x, s.y) {
+                if let (false, Some(x), Some(y)) = (s.at_cursor, s.x, s.y) {
                     out.push(Input::MoveTo { x, y });
                 }
                 out.extend([
@@ -146,6 +146,37 @@ mod tests {
         let mut w = MacroStep::new("2", StepKind::Mouse, 0);
         w.scroll = Some(-2);
         assert_eq!(step_inputs(&w).unwrap(), vec![Input::Wheel(-240)]);
+    }
+
+    #[test]
+    fn click_at_cursor_keeps_the_mouse_where_it_is() {
+        let mut c = MacroStep::new("1", StepKind::Mouse, 0);
+        c.button = Some(MouseButton::Back);
+        c.x = Some(5);
+        c.y = Some(6);
+        c.at_cursor = true;
+        assert_eq!(
+            step_inputs(&c).unwrap(),
+            vec![
+                Input::Button {
+                    button: MouseButton::Back,
+                    up: false
+                },
+                Input::Button {
+                    button: MouseButton::Back,
+                    up: true
+                },
+            ]
+        );
+        // a click step added by hand has no position at all
+        let mut h = MacroStep::new("2", StepKind::Mouse, 0);
+        h.button = Some(MouseButton::Left);
+        assert!(
+            !step_inputs(&h)
+                .unwrap()
+                .iter()
+                .any(|i| matches!(i, Input::MoveTo { .. }))
+        );
     }
 
     #[test]

@@ -21,6 +21,10 @@ pub enum MouseButton {
     Left,
     Right,
     Middle,
+    /// Side button "back" (XButton1, often called Mouse 4).
+    Back,
+    /// Side button "forward" (XButton2, often called Mouse 5).
+    Forward,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -44,6 +48,13 @@ pub struct MacroStep {
     /// Wheel notches: positive = up, negative = down. Set for scroll steps.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub scroll: Option<i32>,
+    /// Click wherever the mouse is when the step runs, instead of at `x`, `y`.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub at_cursor: bool,
+}
+
+fn is_false(b: &bool) -> bool {
+    !*b
 }
 
 impl MacroStep {
@@ -58,6 +69,7 @@ impl MacroStep {
             x: None,
             y: None,
             scroll: None,
+            at_cursor: false,
         }
     }
 }
@@ -98,5 +110,30 @@ impl Macro {
         } else {
             1.0
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn click_target_defaults_to_recorded_position() {
+        let s: MacroStep = serde_json::from_str(r#"{"id":"a","kind":"mouse","button":"left","x":1,"y":2}"#).unwrap();
+        assert!(!s.at_cursor);
+        // the default is not written, so older versions read the file unchanged
+        assert!(!serde_json::to_string(&s).unwrap().contains("atCursor"));
+    }
+
+    #[test]
+    fn at_cursor_and_side_buttons_round_trip() {
+        let mut s = MacroStep::new("a", StepKind::Mouse, 0);
+        s.button = Some(MouseButton::Back);
+        s.at_cursor = true;
+        let json = serde_json::to_string(&s).unwrap();
+        assert!(json.contains(r#""atCursor":true"#) && json.contains(r#""button":"back""#));
+        assert_eq!(serde_json::from_str::<MacroStep>(&json).unwrap(), s);
+        let f: MacroStep = serde_json::from_str(r#"{"id":"b","kind":"mouse","button":"forward"}"#).unwrap();
+        assert_eq!(f.button, Some(MouseButton::Forward));
     }
 }

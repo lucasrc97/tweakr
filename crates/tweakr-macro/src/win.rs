@@ -16,14 +16,15 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, GetKeyState, GetKeyboardLayout, INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT,
     KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, MAPVK_VK_TO_VSC, MOUSE_EVENT_FLAGS,
     MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP, MOUSEEVENTF_MIDDLEDOWN, MOUSEEVENTF_MIDDLEUP, MOUSEEVENTF_RIGHTDOWN,
-    MOUSEEVENTF_RIGHTUP, MOUSEEVENTF_WHEEL, MOUSEINPUT, MapVirtualKeyW, SendInput, ToUnicodeEx, VIRTUAL_KEY,
+    MOUSEEVENTF_RIGHTUP, MOUSEEVENTF_WHEEL, MOUSEEVENTF_XDOWN, MOUSEEVENTF_XUP, MOUSEINPUT, MapVirtualKeyW, SendInput,
+    ToUnicodeEx, VIRTUAL_KEY,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     CallNextHookEx, GetForegroundWindow, GetMessageW, GetWindowThreadProcessId, HC_ACTION, KBDLLHOOKSTRUCT,
     LLKHF_EXTENDED, LLKHF_INJECTED, LLMHF_INJECTED, MSG, MSLLHOOKSTRUCT, PM_NOREMOVE, PeekMessageW, PostQuitMessage,
     PostThreadMessageW, SetCursorPos, SetWindowsHookExW, UnhookWindowsHookEx, WH_KEYBOARD_LL, WH_MOUSE_LL, WM_KEYDOWN,
     WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP, WM_MOUSEWHEEL, WM_QUIT, WM_RBUTTONDOWN, WM_RBUTTONUP,
-    WM_SYSKEYDOWN, WM_USER, WindowFromPoint,
+    WM_SYSKEYDOWN, WM_USER, WM_XBUTTONDOWN, WM_XBUTTONUP, WindowFromPoint,
 };
 
 use crate::builder::{Builder, Outcome, Raw};
@@ -214,24 +215,32 @@ fn on_key(ctx: &mut Ctx, k: &KBDLLHOOKSTRUCT, msg: u32) -> bool {
 unsafe extern "system" fn mouse_proc(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     if code == HC_ACTION as i32 {
         let msg = wp.0 as u32;
+        let m = unsafe { &*(lp.0 as *const MSLLHOOKSTRUCT) };
         let ev = match msg {
             WM_LBUTTONDOWN | WM_LBUTTONUP => Some((MouseButton::Left, msg == WM_LBUTTONDOWN)),
             WM_RBUTTONDOWN | WM_RBUTTONUP => Some((MouseButton::Right, msg == WM_RBUTTONDOWN)),
             WM_MBUTTONDOWN | WM_MBUTTONUP => Some((MouseButton::Middle, msg == WM_MBUTTONDOWN)),
+            WM_XBUTTONDOWN | WM_XBUTTONUP => side_button(m.mouseData).map(|b| (b, msg == WM_XBUTTONDOWN)),
             _ => None,
         };
-        if ev.is_some() || msg == WM_MOUSEWHEEL {
-            let m = unsafe { &*(lp.0 as *const MSLLHOOKSTRUCT) };
-            if m.flags & LLMHF_INJECTED == 0 {
-                CTX.with(|c| {
-                    if let Some(ctx) = c.borrow_mut().as_mut() {
-                        on_mouse(ctx, m, ev);
-                    }
-                });
-            }
+        if (ev.is_some() || msg == WM_MOUSEWHEEL) && m.flags & LLMHF_INJECTED == 0 {
+            CTX.with(|c| {
+                if let Some(ctx) = c.borrow_mut().as_mut() {
+                    on_mouse(ctx, m, ev);
+                }
+            });
         }
     }
     unsafe { CallNextHookEx(None, code, wp, lp) }
+}
+
+/// Side button in the high word of `mouseData` (XBUTTON1 = back, XBUTTON2 = forward).
+pub(crate) fn side_button(mouse_data: u32) -> Option<MouseButton> {
+    match (mouse_data >> 16) as u16 {
+        1 => Some(MouseButton::Back),
+        2 => Some(MouseButton::Forward),
+        _ => None,
+    }
 }
 
 fn on_mouse(ctx: &mut Ctx, m: &MSLLHOOKSTRUCT, ev: Option<(MouseButton, bool)>) {
@@ -388,8 +397,15 @@ impl Sender<'_> {
                     (MouseButton::Right, true) => MOUSEEVENTF_RIGHTUP,
                     (MouseButton::Middle, false) => MOUSEEVENTF_MIDDLEDOWN,
                     (MouseButton::Middle, true) => MOUSEEVENTF_MIDDLEUP,
+                    (MouseButton::Back | MouseButton::Forward, false) => MOUSEEVENTF_XDOWN,
+                    (MouseButton::Back | MouseButton::Forward, true) => MOUSEEVENTF_XUP,
                 };
-                send(&[mouse_input(f, 0)]);
+                let data = match button {
+                    MouseButton::Back => 1,    // XBUTTON1
+                    MouseButton::Forward => 2, // XBUTTON2
+                    _ => 0,
+                };
+                send(&[mouse_input(f, data)]);
             }
             Input::Wheel(delta) => send(&[mouse_input(MOUSEEVENTF_WHEEL, delta)]),
         }
