@@ -15,14 +15,16 @@ Built with Rust and [Tauri 2](https://tauri.app/), with a Svelte 5 interface. It
 
 ### Macros
 
-- Record keyboard and mouse: typed text (accents included, on any keyboard layout), shortcuts, clicks and scrolls. Press <kbd>Esc</kbd> to stop.
-- Edit, reorder, remove or add steps (*Text*, *Key*, *Wait*), and change the delay of each one.
+- Record keyboard and mouse: typed text (accents included, on any keyboard layout), shortcuts, clicks (side buttons included) and scrolls. Press <kbd>Esc</kbd> to stop.
+- Edit, reorder, remove or add steps (*Text*, *Key*, *Click*, *Wait*), and change the delay of each one.
+- Clicks happen at the recorded position or wherever the mouse is, per click or for the whole macro.
 - Replay with a global hotkey or the *Test* button.
 - Repeat a set number of times or until stopped, at 0.5× to 4× speed.
 
 ### Hotkeys
 
 - Change or remove any hotkey, built-in or per macro.
+- Mouse side buttons (Mouse 4 and Mouse 5) work as hotkeys, alone or with Ctrl, Alt, Shift or Win. Their normal action (back/forward) is blocked while they are hotkeys.
 - Combinations already in use, by Tweakr or another program, are refused.
 - Works with any keyboard layout.
 
@@ -113,7 +115,7 @@ The end-to-end script backs up your config and restores it at the end. It briefl
 
 - Macros can't send input to apps running as administrator unless Tweakr also runs as administrator. This is a Windows rule (UIPI).
 - Some games and anti-cheat systems block or flag simulated input.
-- Mouse movement and drags are not recorded yet. Only clicks (at their position) and the wheel are.
+- Mouse movement and drags are not recorded yet. Only clicks and the wheel are.
 - There is no per-app microphone mute: Windows ties the microphone mute to the device.
 
 ## Roadmap
