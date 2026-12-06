@@ -72,7 +72,7 @@ fn check_hotkey(cfg: &Config, owner: &str, keys: &str) -> Res<()> {
     if keys.is_empty() {
         return Ok(());
     }
-    hotkeys::parse(keys)?;
+    hotkeys::validate(keys)?;
     if let Some(other) = cfg.hotkey_owner(keys, owner) {
         return Err(format!("{keys} is already used by {}", owner_label(cfg, &other)));
     }

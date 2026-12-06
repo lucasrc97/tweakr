@@ -2,6 +2,7 @@
   // Records a key combination. Click to record · Esc cancels · Backspace clears.
   // Global hotkeys are paused while recording, so the current one doesn't fire.
   // Rejects combinations already used by another hotkey or macro.
+  // Global hotkeys also accept the mouse side buttons (Mouse4, Mouse5), alone or with modifiers.
   import Keycaps from "./Keycaps.svelte";
   import { hotkeyConflict, pauseHotkeys } from "../state.svelte";
 
@@ -10,6 +11,7 @@
     label,
     ownerId = "",
     allowPlain = false,
+    allowMouse = !allowPlain,
     placeholder = "None",
     onchange,
   }: {
@@ -19,6 +21,8 @@
     ownerId?: string;
     /** Accept keys without a modifier (for macro key steps). */
     allowPlain?: boolean;
+    /** Accept the mouse side buttons (global hotkeys only; macro key steps can't press them). */
+    allowMouse?: boolean;
     placeholder?: string;
     onchange?: (v: string) => void;
   } = $props();
@@ -47,7 +51,7 @@
     return ok.includes(c) ? c : null;
   }
 
-  function mods(e: KeyboardEvent) {
+  function mods(e: KeyboardEvent | MouseEvent) {
     const m: string[] = [];
     if (e.ctrlKey) m.push("Ctrl");
     if (e.altKey) m.push("Alt");
@@ -91,7 +95,10 @@
       conflict = false;
       return;
     }
-    const combo = [...m, k].join("+");
+    tryCommit([...m, k].join("+"));
+  }
+
+  function tryCommit(combo: string) {
     const owner = ownerId ? hotkeyConflict(combo, ownerId) : undefined;
     if (owner) {
       preview = `Used by ${owner}`;
@@ -99,6 +106,22 @@
       return;
     }
     commit(combo);
+  }
+
+  // Mouse side buttons: 3 = back (Mouse4), 4 = forward (Mouse5).
+  const sideButton = (e: MouseEvent) => (e.button === 3 ? "Mouse4" : e.button === 4 ? "Mouse5" : null);
+
+  function onmousedown(e: MouseEvent) {
+    const b = sideButton(e);
+    if (!b) return;
+    e.preventDefault(); // never navigate back/forward
+    if (!recording || !allowMouse) return;
+    e.stopPropagation();
+    tryCommit([...mods(e), b].join("+"));
+  }
+
+  function swallowSide(e: MouseEvent) {
+    if (sideButton(e)) e.preventDefault();
   }
 
   function commit(v: string) {
@@ -123,10 +146,13 @@
   title={recording ? "Esc to cancel" + (allowPlain ? "" : ", Backspace to clear") : "Click to change"}
   onclick={start}
   {onkeydown}
+  {onmousedown}
+  onmouseup={swallowSide}
+  onauxclick={swallowSide}
   onblur={stop}
 >
   {#if recording}
-    <span class="hint" class:conflict>{preview || "Press keys…"}</span>
+    <span class="hint" class:conflict>{preview || (allowMouse ? "Press keys or a mouse side button…" : "Press keys…")}</span>
   {:else if value}
     <Keycaps keys={value} />
   {:else}

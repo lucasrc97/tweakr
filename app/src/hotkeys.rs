@@ -6,6 +6,7 @@ use tauri::{AppHandle, Emitter, Manager, Wry, plugin::TauriPlugin};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 use tweakr_core::config::{HK_APP_MUTE, HK_MIC_MUTE, HK_OPEN};
 use tweakr_core::{HotkeyTarget, hotkey};
+use tweakr_macro::mouse_hotkeys::{self, MouseHotkey};
 
 use crate::state::AppState;
 use crate::{feedback, tray};
@@ -34,6 +35,27 @@ pub fn parse(keys: &str) -> Result<Shortcut, String> {
         .ok_or_else(|| format!("\"{keys}\" can't be used as a hotkey"))
 }
 
+/// Checks that a hotkey can be registered: a keyboard shortcut or a mouse side button.
+pub fn validate(keys: &str) -> Result<(), String> {
+    if mouse_hotkeys::is_mouse(keys) {
+        return MouseHotkey::parse(keys, "")
+            .map(|_| ())
+            .ok_or_else(|| format!("\"{keys}\" can't be used as a hotkey"));
+    }
+    parse(keys).map(|_| ())
+}
+
+/// Hands the mouse side-button hotkeys to the mouse hook.
+fn set_mouse(app: &AppHandle, list: Vec<MouseHotkey>) {
+    #[cfg(windows)]
+    {
+        let app = app.clone();
+        mouse_hotkeys::set(list, move |owner| dispatch(&app, &owner));
+    }
+    #[cfg(not(windows))]
+    let _ = (app, list);
+}
+
 /// Unregisters everything and registers the current hotkeys again
 /// (unless paused). Returns the owners that failed to register.
 pub fn register_all(app: &AppHandle) -> Vec<String> {
@@ -43,10 +65,16 @@ pub fn register_all(app: &AppHandle) -> Vec<String> {
     let mut map = state.shortcuts.lock().unwrap();
     map.clear();
     if state.hotkeys_paused.load(Ordering::SeqCst) {
+        set_mouse(app, Vec::new());
         return vec![];
     }
     let mut failed = Vec::new();
+    let mut mouse = Vec::new();
     for (owner, keys) in state.config.lock().unwrap().active_hotkeys() {
+        if let Some(h) = MouseHotkey::parse(&keys, owner.clone()) {
+            mouse.push(h);
+            continue;
+        }
         match parse(&keys).and_then(|s| gs.register(s).map(|_| s).map_err(|e| e.to_string())) {
             Ok(s) => {
                 map.insert(s.id(), owner);
@@ -57,6 +85,8 @@ pub fn register_all(app: &AppHandle) -> Vec<String> {
             }
         }
     }
+    drop(map);
+    set_mouse(app, mouse);
     failed
 }
 

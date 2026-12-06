@@ -3,6 +3,7 @@
 pub mod builder;
 pub mod compose;
 pub mod keys;
+pub mod mouse_hotkeys;
 pub mod plan;
 
 #[cfg(windows)]

@@ -4,7 +4,7 @@
   const pretty: Record<string, string> = {
     Up: "↑", Down: "↓", Left: "←", Right: "→", Semicolon: ";", Equal: "=", Comma: ",", Minus: "-", Period: ".",
     Slash: "/", Backquote: "`", BracketLeft: "[", BracketRight: "]", Backslash: "\\", Quote: "'", Escape: "Esc",
-    Delete: "Del", Insert: "Ins", PageUp: "PgUp", PageDown: "PgDn", Backspace: "⌫",
+    Delete: "Del", Insert: "Ins", PageUp: "PgUp", PageDown: "PgDn", Backspace: "⌫", Mouse4: "Mouse 4", Mouse5: "Mouse 5",
   };
   const parts = $derived((Array.isArray(keys) ? keys : keys ? keys.split("+") : []).map((k) => pretty[k] ?? k));
 </script>
