@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 use std::sync::atomic::AtomicBool;
 
-use tweakr_core::Config;
+use tweakr_core::{Config, Messages, messages};
 use tweakr_macro::{Player, Recorder};
 
 pub struct AppState {
@@ -33,14 +33,23 @@ impl AppState {
 
     pub fn save(&self, cfg: &Config) -> Result<(), String> {
         cfg.save(&self.path)
-            .map_err(|e| format!("could not save settings: {e}"))
+            .map_err(|e| (messages(cfg.settings.language).save_error)(&e.to_string()))
     }
 
-    /// Changes the config with `f` and saves it.
+    /// Backend texts in the current language. Locks the config: never call it while
+    /// holding that lock.
+    pub fn text(&self) -> &'static Messages {
+        messages(self.config.lock().unwrap().settings.language)
+    }
+
+    /// Changes the config with `f` and saves it. When saving fails nothing changes,
+    /// so memory never disagrees with the file (or with what the UI rolls back to).
     pub fn update<T>(&self, f: impl FnOnce(&mut Config) -> T) -> Result<T, String> {
         let mut cfg = self.config.lock().unwrap();
-        let out = f(&mut cfg);
-        self.save(&cfg)?;
+        let mut next = cfg.clone();
+        let out = f(&mut next);
+        self.save(&next)?;
+        *cfg = next;
         Ok(out)
     }
 }

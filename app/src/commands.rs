@@ -6,7 +6,8 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_autostart::ManagerExt;
 use tweakr_audio::AudioSnapshot;
-use tweakr_core::{Config, HotkeyTarget, Macro, MacroStep, Settings, Theme};
+use tweakr_core::{Config, HotkeyTarget, Macro, MacroStep, Settings, Theme, messages};
+use tweakr_macro::plan::{PlayError, StepError};
 use tweakr_macro::{RecEvent, Recorder};
 
 use crate::state::AppState;
@@ -45,25 +46,35 @@ pub fn save_settings(app: AppHandle, state: State<AppState>, settings: Settings)
         } else {
             auto.disable()
         };
-        r.map_err(|e| format!("could not change startup setting: {e}"))?;
+        r.map_err(|e| (messages(settings.language).startup_error)(&e.to_string()))?;
     }
     apply_theme(&app, settings.theme);
-    state.update(|c| c.settings = settings)
+    let language_changed = state.update(|c| {
+        let changed = c.settings.language != settings.language;
+        c.settings = settings;
+        changed
+    })?;
+    if language_changed {
+        tray::set_language(&app);
+        feedback::set_language(&app);
+    }
+    Ok(())
 }
 
 // ---------- hotkeys ----------
 
 fn owner_label(cfg: &Config, owner: &str) -> String {
     use tweakr_core::config::{HK_APP_MUTE, HK_MIC_MUTE, HK_OPEN};
+    let t = messages(cfg.settings.language);
     match owner {
-        HK_OPEN => "\"Open Tweakr\"".into(),
-        HK_MIC_MUTE => "\"Mute microphone\"".into(),
-        HK_APP_MUTE => "\"Mute app sound\"".into(),
+        HK_OPEN => (t.hotkey_label)(t.open_tweakr),
+        HK_MIC_MUTE => (t.hotkey_label)(t.hotkey_mute_mic),
+        HK_APP_MUTE => (t.hotkey_label)(t.hotkey_mute_apps),
         id => cfg
             .macros
             .iter()
             .find(|m| m.id == id)
-            .map_or_else(|| id.to_string(), |m| format!("macro \"{}\"", m.name)),
+            .map_or_else(|| id.to_string(), |m| (t.macro_label)(&m.name)),
     }
 }
 
@@ -72,9 +83,10 @@ fn check_hotkey(cfg: &Config, owner: &str, keys: &str) -> Res<()> {
     if keys.is_empty() {
         return Ok(());
     }
-    hotkeys::validate(keys)?;
+    let t = messages(cfg.settings.language);
+    hotkeys::validate(keys, t)?;
     if let Some(other) = cfg.hotkey_owner(keys, owner) {
-        return Err(format!("{keys} is already used by {}", owner_label(cfg, &other)));
+        return Err((t.hotkey_in_use)(keys, &owner_label(cfg, &other)));
     }
     Ok(())
 }
@@ -92,11 +104,8 @@ fn reregister(app: &AppHandle, state: &AppState, owner: &str, undo: impl FnOnce(
             .any(|(o, k)| o == owner && tweakr_macro::mouse_hotkeys::is_mouse(k));
         state.update(undo)?;
         hotkeys::register_all(app);
-        return Err(if mouse {
-            "Windows didn't allow Tweakr to watch the mouse buttons".into()
-        } else {
-            "This hotkey is already taken by another program".into()
-        });
+        let t = state.text();
+        return Err(if mouse { t.mouse_hook_refused } else { t.hotkey_taken }.into());
     }
     Ok(())
 }
@@ -106,7 +115,7 @@ pub fn set_hotkey(app: AppHandle, state: State<AppState>, id: String, keys: Stri
     let old = {
         let cfg = state.config.lock().unwrap();
         if !cfg.hotkeys.contains_key(&id) {
-            return Err(format!("unknown hotkey {id}"));
+            return Err((messages(cfg.settings.language).unknown_hotkey)(&id));
         }
         check_hotkey(&cfg, &id, &keys)?;
         cfg.hotkeys[&id].clone()
@@ -228,10 +237,10 @@ struct MacroId {
 pub fn start_recording(app: AppHandle, state: State<AppState>, macro_id: String) -> Res<()> {
     let mut rec = state.recorder.lock().unwrap();
     if rec.is_some() {
-        return Err("already recording".into());
+        return Err(state.text().already_recording.into());
     }
     if state.player.playing().is_some() {
-        return Err("stop the running macro first".into());
+        return Err(state.text().stop_macro_first.into());
     }
     let prefix = format!(
         "r{}",
@@ -274,16 +283,26 @@ pub fn stop_recording(state: State<'_, AppState>) -> Vec<MacroStep> {
 
 fn start_macro(app: &AppHandle, m: &Macro, delay_ms: u32) -> Res<()> {
     let state = app.state::<AppState>();
+    let t = state.text();
     if state.recorder.lock().unwrap().is_some() {
-        return Err("can't play while recording".into());
+        return Err(t.cant_play_while_recording.into());
     }
     if m.steps.is_empty() {
-        return Err("this macro has no steps".into());
+        return Err(t.macro_no_steps.into());
     }
     let app2 = app.clone();
-    state.player.play(m, delay_ms, move |_| {
-        let _ = app2.emit("macro-playing", MacroId { macro_id: None });
-    })?;
+    state
+        .player
+        .play(m, delay_ms, move |_| {
+            let _ = app2.emit("macro-playing", MacroId { macro_id: None });
+        })
+        .map_err(|e| match e {
+            PlayError::Busy => t.another_macro_running.to_string(),
+            PlayError::Plan(p) => match p.error {
+                StepError::NoKeys => (t.step_no_keys)(p.step),
+                StepError::UnknownKey(k) => (t.step_unknown_key)(p.step, &k),
+            },
+        })?;
     let _ = app.emit(
         "macro-playing",
         MacroId {
@@ -298,7 +317,7 @@ pub fn toggle_macro(app: &AppHandle, id: &str) {
     let state = app.state::<AppState>();
     if state.player.playing().as_deref() == Some(id) {
         state.player.stop();
-        feedback::notice(app, "Macro stopped");
+        feedback::notice(app, state.text().macro_stopped);
         return;
     }
     let m = state.config.lock().unwrap().macros.iter().find(|m| m.id == id).cloned();
@@ -311,7 +330,7 @@ pub fn toggle_macro(app: &AppHandle, id: &str) {
 #[tauri::command]
 pub fn play_macro(app: AppHandle, state: State<AppState>, id: String, delay_ms: u32) -> Res<()> {
     let m = state.config.lock().unwrap().macros.iter().find(|m| m.id == id).cloned();
-    start_macro(&app, &m.ok_or("macro not found")?, delay_ms)
+    start_macro(&app, &m.ok_or(state.text().macro_not_found)?, delay_ms)
 }
 
 #[tauri::command]

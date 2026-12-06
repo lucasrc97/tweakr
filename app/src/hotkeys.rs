@@ -5,7 +5,7 @@ use std::sync::atomic::Ordering;
 use tauri::{AppHandle, Emitter, Manager, Wry, plugin::TauriPlugin};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 use tweakr_core::config::{HK_APP_MUTE, HK_MIC_MUTE, HK_OPEN};
-use tweakr_core::{HotkeyTarget, hotkey};
+use tweakr_core::{HotkeyTarget, Messages, hotkey};
 use tweakr_macro::mouse_hotkeys::{self, MouseHotkey};
 
 use crate::state::AppState;
@@ -28,25 +28,23 @@ pub fn plugin() -> TauriPlugin<Wry> {
         .build()
 }
 
-/// Parses a UI hotkey string into a shortcut, or explains why it can't be used.
-pub fn parse(keys: &str) -> Result<Shortcut, String> {
-    hotkey::to_accelerator(keys)
-        .and_then(|a| a.parse::<Shortcut>().ok())
-        .ok_or_else(|| format!("\"{keys}\" can't be used as a hotkey"))
+/// Parses a UI hotkey string into a shortcut.
+pub fn parse(keys: &str) -> Option<Shortcut> {
+    hotkey::to_accelerator(keys).and_then(|a| a.parse::<Shortcut>().ok())
 }
 
 /// Checks that a hotkey can be registered: a keyboard shortcut or, on
-/// Windows, a mouse side button.
-pub fn validate(keys: &str) -> Result<(), String> {
+/// Windows, a mouse side button. The error explains why not, in `t`'s language.
+pub fn validate(keys: &str, t: &Messages) -> Result<(), String> {
     if mouse_hotkeys::is_mouse(keys) {
         if !cfg!(windows) {
-            return Err("Mouse buttons can only be hotkeys on Windows".into());
+            return Err(t.mouse_hotkeys_windows_only.into());
         }
         return MouseHotkey::parse(keys, "")
             .map(|_| ())
-            .ok_or_else(|| format!("\"{keys}\" can't be used as a hotkey"));
+            .ok_or_else(|| (t.not_a_hotkey)(keys));
     }
-    parse(keys).map(|_| ())
+    parse(keys).map(|_| ()).ok_or_else(|| (t.not_a_hotkey)(keys))
 }
 
 /// Hands the mouse side-button hotkeys to the mouse hook.
@@ -83,7 +81,8 @@ pub fn register_all(app: &AppHandle) -> Vec<String> {
             mouse.push(h);
             continue;
         }
-        match parse(&keys).and_then(|s| gs.register(s).map(|_| s).map_err(|e| e.to_string())) {
+        let parsed = parse(&keys).ok_or_else(|| "not a valid hotkey".to_string());
+        match parsed.and_then(|s| gs.register(s).map(|_| s).map_err(|e| e.to_string())) {
             Ok(s) => {
                 map.insert(s.id(), owner);
             }
@@ -115,10 +114,11 @@ pub fn dispatch(app: &AppHandle, owner: &str) {
                 (c.audio.hotkey_target, c.audio.checked_apps.clone())
             };
             let res = tweakr_audio::toggle_apps(|exe| target == HotkeyTarget::All || checked.contains(exe));
+            let t = app.state::<AppState>().text();
             match res {
-                Ok(Some(m)) => feedback::notify(app, if m { "Apps muted" } else { "Apps unmuted" }, m),
-                Ok(None) => feedback::notice(app, "No checked app is playing sound"),
-                Err(e) => feedback::notice(app, &format!("Audio error: {e}")),
+                Ok(Some(m)) => feedback::notify(app, if m { t.apps_muted } else { t.apps_unmuted }, m),
+                Ok(None) => feedback::notice(app, t.no_checked_app),
+                Err(e) => feedback::notice(app, &(t.audio_error)(&e.to_string())),
             }
             let _ = app.emit("audio-changed", ());
         }
@@ -127,10 +127,12 @@ pub fn dispatch(app: &AppHandle, owner: &str) {
 }
 
 pub fn mic_toggle(app: &AppHandle) {
-    match tweakr_audio::toggle_mics() {
-        Ok(Some(m)) => feedback::notify(app, if m { "Microphone muted" } else { "Microphone live" }, m),
-        Ok(None) => feedback::notice(app, "No microphone found"),
-        Err(e) => feedback::notice(app, &format!("Audio error: {e}")),
+    let res = tweakr_audio::toggle_mics();
+    let t = app.state::<AppState>().text();
+    match res {
+        Ok(Some(m)) => feedback::notify(app, if m { t.mic_muted } else { t.mic_live }, m),
+        Ok(None) => feedback::notice(app, t.no_mic),
+        Err(e) => feedback::notice(app, &(t.audio_error)(&e.to_string())),
     }
     tray::refresh(app);
     let _ = app.emit("audio-changed", ());
