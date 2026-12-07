@@ -122,19 +122,19 @@ impl Recorder {
     }
 }
 
-fn pid_of(hwnd: windows::Win32::Foundation::HWND) -> u32 {
+pub(crate) fn pid_of(hwnd: windows::Win32::Foundation::HWND) -> u32 {
     let mut pid = 0;
     unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
     pid
 }
 
-fn pressed(vk: u16) -> bool {
+pub(crate) fn pressed(vk: u16) -> bool {
     unsafe { GetAsyncKeyState(vk as i32) < 0 }
 }
 
 /// Text a key press produces in the foreground window's layout,
 /// without touching the keyboard state (flag 0x4), so dead keys keep working.
-unsafe fn translate(vk: u32, scan: u32, caps: bool) -> Translation {
+pub(crate) unsafe fn translate(vk: u32, scan: u32, caps: bool) -> Translation {
     let mut state = [0u8; 256];
     for v in [0x10u16, 0x11, 0x12, 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5] {
         if pressed(v) {
@@ -423,7 +423,7 @@ impl Sender<'_> {
     }
 }
 
-fn send(inputs: &[INPUT]) {
+pub(crate) fn send(inputs: &[INPUT]) {
     unsafe {
         SendInput(inputs, size_of::<INPUT>() as i32);
     }
@@ -435,7 +435,7 @@ pub(crate) fn cancel_lone_modifier() {
     send(&[key_input(0xFF, false, false), key_input(0xFF, false, true)]);
 }
 
-fn key_input(vk: u16, extended: bool, up: bool) -> INPUT {
+pub(crate) fn key_input(vk: u16, extended: bool, up: bool) -> INPUT {
     let mut flags = Default::default();
     if extended {
         flags |= KEYEVENTF_EXTENDEDKEY;
@@ -457,7 +457,7 @@ fn key_input(vk: u16, extended: bool, up: bool) -> INPUT {
     }
 }
 
-fn unicode_input(unit: u16, up: bool) -> INPUT {
+pub(crate) fn unicode_input(unit: u16, up: bool) -> INPUT {
     let mut flags = KEYEVENTF_UNICODE;
     if up {
         flags |= KEYEVENTF_KEYUP;
