@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 
 [dependencies]
-tweakr-core = { version = "0.2.0", path = "../tweakr-core" }
+tweakr-core = { version = "0.3.0", path = "../tweakr-core" }
 unicode-normalization = "0.1.26"
 
 [target."cfg(windows)".dependencies]
