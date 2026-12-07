@@ -4030,6 +4030,7 @@ dependencies = [
  "global-hotkey",
  "serde",
  "serde_json",
+ "unicode-segmentation",
 ]
 
 [[package]]

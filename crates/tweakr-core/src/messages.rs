@@ -45,6 +45,12 @@ pub struct Messages {
     pub another_macro_running: &'static str,
     pub step_no_keys: fn(usize) -> String,
     pub step_unknown_key: fn(usize, &str) -> String,
+    // snippets
+    pub trigger_too_short: fn(usize) -> String,
+    pub trigger_too_long: fn(usize) -> String,
+    pub trigger_whitespace: &'static str,
+    pub trigger_duplicate: fn(&str) -> String,
+    pub trigger_hides: fn(&str, &str) -> String,
 }
 
 static EN: Messages = Messages {
@@ -83,6 +89,11 @@ static EN: Messages = Messages {
     another_macro_running: "Another macro is running",
     step_no_keys: |n| format!("Step {n} has no key set"),
     step_unknown_key: |n, k| format!("Step {n}: unknown key \"{k}\""),
+    trigger_too_short: |n| format!("A trigger needs at least {n} characters"),
+    trigger_too_long: |n| format!("A trigger can have at most {n} characters"),
+    trigger_whitespace: "A trigger can't contain spaces or line breaks",
+    trigger_duplicate: |t| format!("Another snippet already uses {t}"),
+    trigger_hides: |first, second| format!("{first} would expand before {second} is fully typed"),
 };
 
 static PT_BR: Messages = Messages {
@@ -121,6 +132,11 @@ static PT_BR: Messages = Messages {
     another_macro_running: "Outra macro está em execução",
     step_no_keys: |n| format!("O passo {n} não tem tecla definida"),
     step_unknown_key: |n, k| format!("Passo {n}: tecla desconhecida \"{k}\""),
+    trigger_too_short: |n| format!("O gatilho precisa de pelo menos {n} caracteres"),
+    trigger_too_long: |n| format!("O gatilho pode ter no máximo {n} caracteres"),
+    trigger_whitespace: "O gatilho não pode ter espaços nem quebras de linha",
+    trigger_duplicate: |t| format!("Outro snippet já usa {t}"),
+    trigger_hides: |first, second| format!("{first} seria expandido antes de terminar de digitar {second}"),
 };
 
 pub fn messages(lang: Language) -> &'static Messages {
@@ -161,6 +177,7 @@ mod tests {
             m.macro_no_steps,
             m.macro_not_found,
             m.another_macro_running,
+            m.trigger_whitespace,
         ]
     }
 
@@ -195,6 +212,11 @@ mod tests {
             assert!((m.step_no_keys)(3).contains('3'));
             let s = (m.step_unknown_key)(2, "Banana");
             assert!(s.contains('2') && s.contains("Banana"), "{s}");
+            assert!((m.trigger_too_short)(2).contains('2'));
+            assert!((m.trigger_too_long)(64).contains("64"));
+            assert!((m.trigger_duplicate)(":hi").contains(":hi"));
+            let s = (m.trigger_hides)(":em", ":email");
+            assert!(s.find(":em") < s.find(":email"), "{s}");
         }
         let pt = messages(Language::PtBr);
         assert_eq!(
