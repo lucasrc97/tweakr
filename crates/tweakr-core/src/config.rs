@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::language::Language;
 use crate::macros::Macro;
+use crate::snippets::SnippetsConfig;
 
 pub const HK_OPEN: &str = "general.open";
 pub const HK_MIC_MUTE: &str = "audio.micMute";
@@ -76,6 +77,7 @@ pub struct Config {
     pub hotkeys: BTreeMap<String, String>,
     pub audio: AudioConfig,
     pub macros: Vec<Macro>,
+    pub snippets: SnippetsConfig,
 }
 
 impl Default for Config {
@@ -85,6 +87,7 @@ impl Default for Config {
             hotkeys: BTreeMap::new(),
             audio: AudioConfig::default(),
             macros: Vec::new(),
+            snippets: SnippetsConfig::default(),
         };
         c.fill_defaults();
         c

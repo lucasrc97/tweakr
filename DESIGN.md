@@ -145,7 +145,8 @@ English (default) and Brazilian Portuguese, sentence case. All interface text li
 **Macro** (feminine in Portuguese: "a macro"), **Step** / **Passo**, **Record** /
 **Gravar**, **Mute** / **Silenciar**, **Unmute** / **Ativar som**, **Live** / **Ativo**,
 **Tray** / **Bandeja**, **On-screen notice** / **Aviso na tela**, **Settings** /
-**Configurações**. Buttons start with a verb ("New macro" is the one noun label,
+**Configurações**, **Snippet** / **Snippet** (masculine: "o snippet"), **Trigger** /
+**Gatilho**, **Expansion** / **Expansão**. Buttons start with a verb ("New macro" is the one noun label,
 matching Windows). Language names are shown in their own language ("English",
 "Português (Brasil)"). Key names (Ctrl, Alt, Esc, Mouse 4) are never translated.
 
@@ -219,6 +220,18 @@ components:
   empty-state:
     textColor: "{colors.light.on-surface-muted}"
     padding: 24px
+  list-editor:
+    # Macros and Snippets: searchable list panel (280px) beside an editor panel
+    backgroundColor: "{colors.light.surface}"
+    rounded: "{rounded.lg}"
+    padding: 8px
+  list-editor-item-active:
+    backgroundColor: "{colors.light.primary-soft}"
+  chip:
+    # removable item (excluded app) or insert button (snippet variable)
+    backgroundColor: "{colors.light.surface-active}"
+    rounded: "{rounded.sm}"
+    padding: 0 12px
 ```
 
 The shared Svelte components are in `ui/src/lib/components` (Button, Select, TextField,

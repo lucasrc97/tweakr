@@ -3998,7 +3998,7 @@ checksum = "e421abadd41a4225275504ea4d6566923418b7f05506fbc9c0fe86ba7396114b"
 
 [[package]]
 name = "tweakr"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -4015,7 +4015,7 @@ dependencies = [
 
 [[package]]
 name = "tweakr-audio"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "serde",
@@ -4025,16 +4025,17 @@ dependencies = [
 
 [[package]]
 name = "tweakr-core"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "global-hotkey",
  "serde",
  "serde_json",
+ "unicode-segmentation",
 ]
 
 [[package]]
 name = "tweakr-macro"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "tweakr-core",

@@ -2,12 +2,14 @@
 // To add a feature: create `features/<id>/` with its page and add an
 // entry here. The sidebar, the home screen and navigation pick it up.
 import type { Component } from "svelte";
-import { AudioLines, Keyboard } from "@lucide/svelte";
+import { AudioLines, Keyboard, TextCursorInput } from "@lucide/svelte";
 import { i18n } from "../i18n/index.svelte";
 import AudioPage from "./audio/AudioPage.svelte";
 import AudioSummary from "./audio/AudioSummary.svelte";
 import MacroPage from "./macro/MacroPage.svelte";
 import MacroSummary from "./macro/MacroSummary.svelte";
+import SnippetsPage from "./snippets/SnippetsPage.svelte";
+import SnippetsSummary from "./snippets/SnippetsSummary.svelte";
 
 export interface FeatureDef {
   id: string;
@@ -44,6 +46,18 @@ export const features: FeatureDef[] = [
     icon: Keyboard,
     page: MacroPage,
     summary: MacroSummary,
+  },
+  {
+    id: "snippets",
+    get name() {
+      return i18n.t.snippets.name;
+    },
+    get description() {
+      return i18n.t.snippets.description;
+    },
+    icon: TextCursorInput,
+    page: SnippetsPage,
+    summary: SnippetsSummary,
   },
 ];
 

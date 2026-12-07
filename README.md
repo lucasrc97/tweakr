@@ -1,6 +1,6 @@
 # Tweakr
 
-A small Windows app that brings everyday tweaks together in one place: per-app audio control, microphone mute, global hotkeys and keyboard/mouse macros. It is built to grow, so each new tool is added as its own feature.
+A small Windows app that brings everyday tweaks together in one place: per-app audio control, microphone mute, global hotkeys, keyboard/mouse macros and text snippets. It is built to grow, so each new tool is added as its own feature.
 
 Built with Rust and [Tauri 2](https://tauri.app/), with a Svelte 5 interface. It uses the Windows APIs directly, with no AutoHotkey or other runtime.
 
@@ -20,6 +20,15 @@ Built with Rust and [Tauri 2](https://tauri.app/), with a Svelte 5 interface. It
 - Clicks happen at the recorded position or wherever the mouse is, per click or for the whole macro.
 - Replay with a global hotkey or the *Test* button.
 - Repeat a set number of times or until stopped, at 0.5× to 4× speed.
+
+### Snippets
+
+- Type a trigger such as `:email` in any app and it is replaced by the saved text as soon as the trigger is complete.
+- Short text is typed; multi-line or long text is pasted, and your clipboard is restored right after (the snippet stays out of the Windows clipboard history).
+- Variables: `{date}`, `{time}` and `{datetime}` in your Windows regional format, `{clipboard}` and `{cursor}` (where the caret ends up).
+- Press <kbd>Backspace</kbd> right after an expansion to undo it and get the trigger back.
+- Turn every snippet off at once, or exclude apps (a password manager, a game) by executable name.
+- Works with any keyboard layout, accents and dead keys included.
 
 ### Hotkeys
 

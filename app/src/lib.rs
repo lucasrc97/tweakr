@@ -1,4 +1,4 @@
-//! Tweakr — Tauri app: window, tray, global hotkeys and the commands the UI calls.
+//! Tweakr — Tauri app: window, tray, global hotkeys, snippets and the commands the UI calls.
 
 mod commands;
 mod feedback;
@@ -50,6 +50,7 @@ pub fn run() {
             tray::create(app.handle())?;
             feedback::create_osd(app.handle())?;
             hotkeys::register_all(app.handle());
+            commands::apply_snippets(app.handle());
             commands::apply_theme(app.handle(), settings.theme);
 
             if !std::env::args().any(|a| a == "--minimized") {
@@ -90,6 +91,11 @@ pub fn run() {
             commands::stop_recording,
             commands::play_macro,
             commands::stop_macro,
+            commands::save_snippet,
+            commands::delete_snippet,
+            commands::set_snippets_enabled,
+            commands::set_excluded_apps,
+            commands::snippets_hook_ok,
         ])
         .run(tauri::generate_context!())
         .expect("error while starting Tweakr");

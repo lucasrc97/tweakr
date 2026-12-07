@@ -6,7 +6,8 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_autostart::ManagerExt;
 use tweakr_audio::AudioSnapshot;
-use tweakr_core::{Config, HotkeyTarget, Macro, MacroStep, Settings, Theme, messages};
+use tweakr_core::snippets::{MAX_TRIGGER, MIN_TRIGGER, TriggerError, normalize_app};
+use tweakr_core::{Config, HotkeyTarget, Macro, MacroStep, Messages, Settings, Snippet, Theme, messages};
 use tweakr_macro::plan::{PlayError, StepError};
 use tweakr_macro::{RecEvent, Recorder};
 
@@ -336,4 +337,89 @@ pub fn play_macro(app: AppHandle, state: State<AppState>, id: String, delay_ms: 
 #[tauri::command]
 pub fn stop_macro(state: State<AppState>) {
     state.player.stop();
+}
+
+// ---------- snippets ----------
+
+/// Hands the active snippets to the expander and tells the UI whether the
+/// keyboard hook runs. A refused hook is not an error for the change that was
+/// saved: the UI shows it as a state of the Snippets page.
+pub fn apply_snippets(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    let (list, excluded) = {
+        let c = state.config.lock().unwrap();
+        (c.snippets.active(), c.snippets.excluded_apps.clone())
+    };
+    #[cfg(windows)]
+    let ok = tweakr_macro::expander::set(list, excluded);
+    #[cfg(not(windows))]
+    let ok = {
+        let _ = (list, excluded);
+        true
+    };
+    if state.snippets_hook_ok.swap(ok, Ordering::SeqCst) != ok {
+        let _ = app.emit("snippets-hook", ok);
+    }
+}
+
+/// False when Windows refused the keyboard hook, so snippets can't expand.
+#[tauri::command]
+pub fn snippets_hook_ok(state: State<AppState>) -> bool {
+    state.snippets_hook_ok.load(Ordering::SeqCst)
+}
+
+fn trigger_error(t: &Messages, e: TriggerError) -> String {
+    match e {
+        TriggerError::TooShort => (t.trigger_too_short)(MIN_TRIGGER),
+        TriggerError::TooLong => (t.trigger_too_long)(MAX_TRIGGER),
+        TriggerError::Whitespace => t.trigger_whitespace.into(),
+        TriggerError::Duplicate(o) => (t.trigger_duplicate)(&o),
+        TriggerError::Hides { first, second } => (t.trigger_hides)(&first, &second),
+    }
+}
+
+/// Adds or updates a snippet; a new one goes to the top of the list.
+#[tauri::command]
+pub fn save_snippet(app: AppHandle, state: State<AppState>, snippet: Snippet) -> Res<()> {
+    {
+        let cfg = state.config.lock().unwrap();
+        cfg.snippets
+            .check(&snippet)
+            .map_err(|e| trigger_error(messages(cfg.settings.language), e))?;
+    }
+    state.update(|c| match c.snippets.snippets.iter_mut().find(|s| s.id == snippet.id) {
+        Some(s) => *s = snippet,
+        None => c.snippets.snippets.insert(0, snippet),
+    })?;
+    apply_snippets(&app);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn delete_snippet(app: AppHandle, state: State<AppState>, id: String) -> Res<()> {
+    state.update(|c| c.snippets.snippets.retain(|s| s.id != id))?;
+    apply_snippets(&app);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn set_snippets_enabled(app: AppHandle, state: State<AppState>, enabled: bool) -> Res<()> {
+    state.update(|c| c.snippets.enabled = enabled)?;
+    apply_snippets(&app);
+    Ok(())
+}
+
+/// Saves the apps where snippets never expand and returns them as stored
+/// (lowercase executable names, sorted, without duplicates).
+#[tauri::command]
+pub fn set_excluded_apps(app: AppHandle, state: State<AppState>, apps: Vec<String>) -> Res<Vec<String>> {
+    let set: std::collections::BTreeSet<String> = apps
+        .iter()
+        .map(|a| normalize_app(a))
+        .filter(|a| !a.is_empty())
+        .collect();
+    let out = set.iter().cloned().collect();
+    state.update(|c| c.snippets.excluded_apps = set)?;
+    apply_snippets(&app);
+    Ok(out)
 }

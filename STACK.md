@@ -17,10 +17,11 @@ at a time.
 - Build: NSIS per-user installer built by CI; from WSL/Linux, cross-compile the .exe with `cargo-xwin` (`--no-bundle`). Not code-signed.
 - README: English, sections as they are.
 - Commits: allowed on a feature branch, several by topic, Conventional Commits in English, real dates. No push, PR, tag or release unless asked.
+- Text snippets (0.3.0): Espanso-style expander. A snippet expands as soon as its full trigger is typed (triggers are meant to start with a symbol such as `:`). Insertion is automatic: short single-line text is typed (SendInput Unicode), multi-line or long text is pasted through the clipboard, which is restored afterwards. Extras: `{date}`, `{time}`, `{datetime}` in the Windows regional format, `{clipboard}`, `{cursor}`; Backspace right after an expansion restores the trigger; excluded apps (by executable). Branch `feat/text-snippets`, version 0.3.0, no push/tag/release.
 
 ## Stack
 
-- Rust (edition 2024) workspace: `app` (Tauri 2), `crates/tweakr-core`, `crates/tweakr-audio`, `crates/tweakr-macro`. Windows APIs through the `windows` crate (Core Audio, low-level hooks, SendInput).
+- Rust (edition 2024) workspace: `app` (Tauri 2), `crates/tweakr-core`, `crates/tweakr-audio`, `crates/tweakr-macro` (keyboard and mouse input: macro recording and playback, mouse hotkeys, the snippet expander). Windows APIs through the `windows` crate (Core Audio, low-level hooks, SendInput).
 - UI: Svelte 5 (runes) + TypeScript, Vite, `@lucide/svelte` icons. Plain CSS with custom properties (`ui/src/app.css`).
 
 ## Commands

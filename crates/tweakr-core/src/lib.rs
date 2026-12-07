@@ -6,8 +6,10 @@ pub mod hotkey;
 pub mod language;
 pub mod macros;
 pub mod messages;
+pub mod snippets;
 
 pub use config::{AudioConfig, Config, HotkeyTarget, Settings, Theme};
 pub use language::Language;
 pub use macros::{Macro, MacroStep, MouseButton, StepKind};
 pub use messages::{Messages, messages};
+pub use snippets::{Snippet, SnippetsConfig};

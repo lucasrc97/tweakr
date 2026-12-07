@@ -2,7 +2,7 @@
 // change goes through a command and is saved there.
 import { call, message, on } from "./api";
 import { i18n, setLanguage } from "./i18n/index.svelte";
-import type { AudioSnapshot, Config, HotkeyTarget, Macro, Settings } from "./types";
+import type { AudioSnapshot, Config, HotkeyTarget, Macro, Settings, Snippet } from "./types";
 
 /** Built-in hotkeys. Labels and descriptions are in `i18n.t.hotkeys[id]`. */
 export const HOTKEYS = [
@@ -16,12 +16,15 @@ const emptyConfig = (): Config => ({
   hotkeys: {},
   audio: { checkedApps: [], hotkeyTarget: "checked" },
   macros: [],
+  snippets: { enabled: true, excludedApps: [], snippets: [] },
 });
 
 export const app = $state({ ready: false, error: "" });
 export const config = $state<Config>(emptyConfig());
 export const audio = $state<{ snap: AudioSnapshot | null; error: string }>({ snap: null, error: "" });
 export const player = $state<{ playing: string | null }>({ playing: null });
+/** False when Windows refused the keyboard hook, so snippets can't expand. */
+export const snippetsHook = $state({ ok: true });
 
 // ---------- navigation ----------
 export const nav = $state({ route: "home", collapsed: false });
@@ -71,6 +74,8 @@ export async function init() {
   applyTheme();
   on("audio-changed", () => refreshAudio());
   on<{ macroId: string | null }>("macro-playing", (p) => (player.playing = p.macroId));
+  on<boolean>("snippets-hook", (ok) => (snippetsHook.ok = ok));
+  call<boolean>("snippets_hook_ok").then((ok) => (snippetsHook.ok = ok), () => {});
 }
 
 // ---------- theme ----------
@@ -189,4 +194,43 @@ export async function deleteMacro(id: string) {
   if (i < 0) return;
   const [removed] = config.macros.splice(i, 1);
   if ((await run("delete_macro", { id })) === undefined) config.macros.splice(i, 0, removed);
+}
+
+// ---------- snippets ----------
+/** Saves a snippet; false (with a toast) when the backend refused it. */
+export async function saveSnippet(s: Snippet): Promise<boolean> {
+  try {
+    await call("save_snippet", { snippet: { ...s } });
+    return true;
+  } catch (e) {
+    toast(message(e), "danger");
+    return false;
+  }
+}
+
+/** Deletes a snippet; false (with a toast) when it couldn't be deleted. */
+export async function deleteSnippet(id: string): Promise<boolean> {
+  const list = config.snippets.snippets;
+  const i = list.findIndex((s) => s.id === id);
+  if (i < 0) return true;
+  const [removed] = list.splice(i, 1);
+  if ((await run("delete_snippet", { id })) === undefined) {
+    list.splice(i, 0, removed);
+    return false;
+  }
+  return true;
+}
+
+export async function setSnippetsEnabled(enabled: boolean) {
+  const old = config.snippets.enabled;
+  config.snippets.enabled = enabled;
+  if ((await run("set_snippets_enabled", { enabled })) === undefined) config.snippets.enabled = old;
+}
+
+/** Saves the excluded apps; the backend returns them normalized. */
+export async function setExcludedApps(apps: string[]): Promise<boolean> {
+  const saved = await run<string[]>("set_excluded_apps", { apps });
+  if (saved === undefined) return false;
+  config.snippets.excludedApps = saved;
+  return true;
 }

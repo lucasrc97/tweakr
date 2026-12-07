@@ -17,6 +17,8 @@ pub struct AppState {
     pub shortcuts: Mutex<HashMap<u32, String>>,
     /// True while the UI is recording a new hotkey.
     pub hotkeys_paused: AtomicBool,
+    /// False when Windows refused the keyboard hook, so snippets can't expand.
+    pub snippets_hook_ok: AtomicBool,
 }
 
 impl AppState {
@@ -28,6 +30,7 @@ impl AppState {
             player: Player::new(),
             shortcuts: Mutex::new(HashMap::new()),
             hotkeys_paused: AtomicBool::new(false),
+            snippets_hook_ok: AtomicBool::new(true),
         }
     }
 

@@ -39,11 +39,25 @@ export interface Macro {
   steps: MacroStep[];
 }
 
+export interface Snippet {
+  id: string;
+  trigger: string; // e.g. ":email"
+  text: string; // may use {date}, {time}, {datetime}, {clipboard}, {cursor}
+  enabled: boolean;
+}
+
+export interface SnippetsConfig {
+  enabled: boolean; // every snippet on or off at once
+  excludedApps: string[]; // lowercase executables, e.g. "keepass.exe"
+  snippets: Snippet[];
+}
+
 export interface Config {
   settings: Settings;
   hotkeys: Record<string, string>;
   audio: { checkedApps: string[]; hotkeyTarget: HotkeyTarget };
   macros: Macro[];
+  snippets: SnippetsConfig;
 }
 
 export interface AudioDevice {
