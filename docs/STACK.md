@@ -8,9 +8,9 @@ at a time.
 
 ## Kickoff Decisions
 
-- Preset: desktop app (Tauri 2), Windows 10 (1809+) and 11 only. Code, comments, docs: English.
+- Preset: desktop app (Tauri 2), Windows 10 (1809+) and 11 only. Project size: small (`docs/STACK.md` and `docs/DESIGN.md`). Code, comments, docs: English.
 - UI languages: English (default, also on first run) and Brazilian Portuguese (added in 0.2.0), chosen in a select in Settings; no "System" option. The change applies at once, without a restart.
-- UI: light + dark following Windows, manual override in Settings; WCAG 2.2 AA; design system in `DESIGN.md` (Fluent / Windows 11 look).
+- UI: light + dark following Windows, manual override in Settings; WCAG 2.2 AA; design system in `docs/DESIGN.md` (Fluent / Windows 11 look).
 - Data: one JSON config in `%APPDATA%\dev.tweakr.desktop`; no server, no telemetry.
 - Tests: critical parts (config, hotkeys, key table, dead keys, recording rules, playback plan, language and backend texts) plus Windows probes and an end-to-end script; `cargo fmt`, `cargo clippy -D warnings` and `svelte-check`.
 - CI: GitHub Actions on Windows (tests, lint, NSIS installer as an artifact).
@@ -21,17 +21,19 @@ at a time.
 
 ## Stack
 
-- Rust (edition 2024) workspace: `app` (Tauri 2), `crates/tweakr-core`, `crates/tweakr-audio`, `crates/tweakr-macro` (keyboard and mouse input: macro recording and playback, mouse hotkeys, the snippet expander). Windows APIs through the `windows` crate (Core Audio, low-level hooks, SendInput).
-- UI: Svelte 5 (runes) + TypeScript, Vite, `@lucide/svelte` icons. Plain CSS with custom properties (`ui/src/app.css`).
+- Rust workspace: `app` (Tauri 2), `crates/tweakr-core`, `crates/tweakr-audio`, `crates/tweakr-macro` (keyboard and mouse input: macro recording and playback, mouse hotkeys, the snippet expander). Windows APIs called directly through the `windows` crate (Core Audio, low-level hooks, SendInput), with no extra runtime.
+- UI: Svelte (runes) + TypeScript, Vite, `@lucide/svelte` icons: a small WebView bundle. Plain CSS with custom properties (`ui/src/app.css`) that implement `docs/DESIGN.md`.
+
+## Sources
+
+- Rust versions and dependencies: `Cargo.toml` and each crate's `Cargo.toml`. UI: `ui/package.json`. Tauri: `app/tauri.conf.json`. CI: `.github/workflows/ci.yml`.
 
 ## Commands
 
 | Task | Command |
 | --- | --- |
-| Install UI deps | `cd ui && npm ci` |
 | Dev (Windows) | `cd app && cargo tauri dev` |
 | Unit tests | `cargo test --workspace --exclude tweakr` |
-| Format | `cargo fmt --all` (check: `cargo fmt --all -- --check`) |
 | Lint | `cargo clippy --workspace --all-targets -- -D warnings` (from Linux: `cargo xwin clippy -p tweakr --target x86_64-pc-windows-msvc --all-targets -- -D warnings`) |
 | UI type check | `cd ui && npm run check` |
 | Build (Windows) | `cd app && cargo tauri build` |
@@ -54,4 +56,4 @@ at a time.
 
 ## References
 
-Design system: `DESIGN.md`. User docs: `README.md`. End-to-end tests: `tests/e2e/`.
+Design system: `docs/DESIGN.md`. User docs: `README.md`. End-to-end tests: `tests/e2e/`.
